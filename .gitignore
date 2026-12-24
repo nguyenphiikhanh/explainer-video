@@ -10,3 +10,7 @@ renders/
 tmp/
 *.tmp.*
 .env
+tts/target/
+tts/models/
+tts/voices/
+tts/runtime/

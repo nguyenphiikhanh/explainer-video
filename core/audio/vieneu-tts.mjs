@@ -85,11 +85,11 @@ export function resolveVieNeuBinary(explicitBin = null) {
     explicitBin,
     process.env.VIENEU_BIN,
     process.env.VIENEU_HOME ? path.join(process.env.VIENEU_HOME, exeName) : null,
-    path.join(REPO_ROOT, "bin", exeName),
-    path.join(REPO_ROOT, "..", "VieNeu-TTS-Rust", "target", "release", exeName),
-    path.join(REPO_ROOT, "..", "VieNeu-TTS-Rust", exeName),
-    path.join(os.homedir(), ".local", "bin", exeName),
+    path.join(REPO_ROOT, "tts", "target", "release", exeName),
+    path.join(REPO_ROOT, "tts", exeName),
     path.join(os.homedir(), ".vieneu", exeName),
+    path.join(REPO_ROOT, "bin", exeName),
+    path.join(os.homedir(), ".local", "bin", exeName),
   ].filter(Boolean);
 
   for (const c of candidates) {
@@ -107,11 +107,15 @@ export function resolveVieNeuBinary(explicitBin = null) {
 }
 
 export function resolveVieNeuHome({ explicitHome = null, binPath = null } = {}) {
+  const binDir = binPath ? path.dirname(path.resolve(binPath)) : null;
+  const cargoWorkspaceDir =
+    binDir && /[\\/]target[\\/](release|debug)$/i.test(binDir) ? path.resolve(binDir, "../..") : null;
   const candidates = [
     explicitHome,
     process.env.VIENEU_HOME,
-    binPath ? path.dirname(binPath) : null,
-    path.join(REPO_ROOT, "..", "VieNeu-TTS-Rust"),
+    binDir,
+    cargoWorkspaceDir,
+    path.join(REPO_ROOT, "tts"),
     path.join(os.homedir(), ".vieneu"),
   ].filter(Boolean);
 
@@ -125,7 +129,7 @@ export function resolveVieNeuHome({ explicitHome = null, binPath = null } = {}) 
       return abs;
     }
   }
-  return binPath ? path.dirname(path.resolve(binPath)) : path.resolve(REPO_ROOT, "..", "VieNeu-TTS-Rust");
+  return cargoWorkspaceDir || binDir || path.join(REPO_ROOT, "tts");
 }
 
 function resolveVoicesJsonPath(homeDir) {
@@ -133,8 +137,8 @@ function resolveVoicesJsonPath(homeDir) {
     process.env.VIENEU_VOICES_JSON,
     homeDir ? path.join(homeDir, "assets", "voices_v3_turbo.json") : null,
     homeDir ? path.join(homeDir, "voices_v3_turbo.json") : null,
+    path.join(REPO_ROOT, "tts", "assets", "voices_v3_turbo.json"),
     path.join(REPO_ROOT, "assets", "voices_v3_turbo.json"),
-    path.join(REPO_ROOT, "..", "VieNeu-TTS-Rust", "assets", "voices_v3_turbo.json"),
   ].filter(Boolean);
 
   for (const c of candidates) {
@@ -634,7 +638,7 @@ export async function generateVoiceover({
         const binPath = resolveVieNeuBinary(vieneuBin);
         if (!binPath) {
           throw new Error(
-            "VieNeu-TTS-Rust binary (`vieneu`) not found. Install from https://github.com/vuisme/VieNeu-TTS-Rust/releases or build with `cargo build --release --bin vieneu`, or set VIENEU_BIN / VIENEU_SERVER_URL."
+            "VieNeu-TTS-Rust binary (`vieneu`) not found. Run `npm run build:tts && npm run tts:download`, or install a prebuilt release into ~/.vieneu, or set VIENEU_BIN / VIENEU_SERVER_URL."
           );
         }
         const homeDir = resolveVieNeuHome({ explicitHome: vieneuHome, binPath });
@@ -730,6 +734,7 @@ Options:
   --offline                 Force pure-JS offline silent timing fallback
   --strict                  Fail instead of falling back offline when vieneu is unavailable
   --list-voices             List available built-in + cloned VieNeu voices
+  --download                Download VieNeu model (default: q8) via local vieneu binary
   --out-wav <path>          Output 48kHz stereo WAV path
   --out-json <path>         Optional aligned captions.json path
   --out-srt <path>          Optional SRT subtitle path`);
@@ -754,6 +759,20 @@ if (isDirectRun()) {
     const i = args.indexOf(f);
     return i >= 0 && i + 1 < args.length ? args[i + 1] : d;
   };
+
+  if (args.includes("--download")) {
+    const binPath = resolveVieNeuBinary(getOpt("--vieneu-bin"));
+    if (!binPath) {
+      console.error("[vieneu-tts] Binary `vieneu` not found. Build it first with `npm run build:tts` or install a prebuilt release into ~/.vieneu.");
+      process.exit(1);
+    }
+    const homeDir = resolveVieNeuHome({ explicitHome: getOpt("--vieneu-home"), binPath });
+    const model = getOpt("--model", process.env.VIENEU_MODEL || "q8");
+    const dlArgs = ["download", "--home", homeDir, "--model", model];
+    if (args.includes("--with-clone")) dlArgs.push("--with-clone");
+    const res = spawnSync(binPath, dlArgs, { stdio: "inherit", windowsHide: true });
+    process.exit(res.status ?? 1);
+  }
 
   if (args.includes("--list-voices")) {
     const info = listVieNeuVoices({

@@ -97,19 +97,19 @@ cd explainer-video
 npm install
 \`\`\`
 
-### 2. One-Time Setup for VieNeu-TTS-Rust (Offline Vietnamese Voices)
-\`explainer-video\` auto-discovers the \`vieneu\` binary from \`VIENEU_BIN\`, \`./bin/vieneu\`, \`../VieNeu-TTS-Rust/target/release/vieneu\`, \`../VieNeu-TTS-Rust/vieneu\`, or \`PATH\` (or connects to a running \`vieneu serve\` daemon via \`VIENEU_SERVER_URL\`).
+### 2. One-Time Setup for VieNeu-TTS-Rust (Bundled Minimal Source in \`tts/\`)
+\`explainer-video\` auto-discovers \`vieneu\` from \`VIENEU_BIN\`, \`tts/target/release/vieneu\`, \`~/.vieneu/vieneu\`, or \`PATH\` (or connects to a running \`vieneu serve\` daemon via \`VIENEU_SERVER_URL\`).
 
 \`\`\`bash
-# Option A (fastest): download prebuilt Linux x64 binary + q8 GGUF model (~186 MB)
-cd ../VieNeu-TTS-Rust
-curl -fLO https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest/download/vieneu-linux-x86_64.tar.gz
-tar -xzf vieneu-linux-x86_64.tar.gz --strip-components=1
-./vieneu download --model q8
+# Option A: build directly inside this repo (requires Rust 1.92+) + download q8 model (~186 MB)
+npm run build:tts
+npm run tts:download
 
-# Option B: build from source in ../VieNeu-TTS-Rust
-cargo build --release --bin vieneu
-./target/release/vieneu download --model q8
+# Option B (no Rust needed): download prebuilt Linux x64 binary into ~/.vieneu + q8 model
+mkdir -p ~/.vieneu
+curl -fL https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest/download/vieneu-linux-x86_64.tar.gz \\
+  | tar -xz --strip-components=1 -C ~/.vieneu
+~/.vieneu/vieneu download --model q8
 \`\`\`
 
 > **Note:** Without the \`vieneu\` binary installed yet, \`explainer-video\` gracefully falls back to a deterministic silent WPM timing track (or pass \`--offline-tts\`) so visual previews, QA, and tests still work out of the box. Pass \`--strict\` to \`vieneu-tts.mjs\` to fail instead of falling back.

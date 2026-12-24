@@ -39,6 +39,7 @@ explainer-video/
 │   ├── runtime/                 # Stage Canvas, camera, chuyển động và bộ vẽ phụ đề
 │   ├── mcp/                     # MCP server cho Antigravity / Claude Code
 │   └── tests/                   # Bộ kiểm thử tự động (npm test)
+├── tts/                         # Mã nguồn rút gọn VieNeu-TTS-Rust (2.6 MB + 33 giọng dựng sẵn)
 ├── styles/vn-sarcastic-roast/   # Template châm biếm tiếng Việt (STYLE.md + demo/index.html)
 ├── skills/explainer-video/      # Skill & tài liệu hướng dẫn cho AI agent
 └── docs/                        # Tài liệu kiến trúc (ARCHITECTURE.md)
@@ -59,23 +60,32 @@ cd explainer-video
 npm install
 ```
 
-### 2. Thiết lập `VieNeu-TTS-Rust` (chỉ làm 1 lần)
+### 2. Build & tải model `VieNeu-TTS-Rust` (chỉ làm 1 lần)
 
-`explainer-video` tự tìm file chạy `vieneu` theo thứ tự: biến `VIENEU_BIN`, `./bin/vieneu`, `../VieNeu-TTS-Rust/target/release/vieneu`, `../VieNeu-TTS-Rust/vieneu` hoặc `PATH` (ngoài ra có thể nối vào server đang chạy qua `VIENEU_SERVER_URL=http://127.0.0.1:8080`).
+Mã nguồn rút gọn của `VieNeu-TTS-Rust` (~2.6 MB, kèm sẵn danh sách 33 giọng) được đặt trong thư mục [`tts/`](tts/Cargo.toml). Chọn 1 trong 3 cách:
 
 ```bash
-# Cách 1 (nhanh nhất): tải binary dựng sẵn + model q8 (~186 MB)
-cd ../VieNeu-TTS-Rust
-curl -fLO https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest/download/vieneu-linux-x86_64.tar.gz
-tar -xzf vieneu-linux-x86_64.tar.gz --strip-components=1
-./vieneu download --model q8
-
-# Cách 2: tự biên dịch từ mã nguồn trong ../VieNeu-TTS-Rust
-cargo build --release --bin vieneu
-./target/release/vieneu download --model q8
+# Cách 1: tự build trực tiếp ngay trong dự án (cần Rust 1.92+) + tải model q8 (~186 MB)
+npm run build:tts
+npm run tts:download
 ```
 
-> Nếu chưa cài `vieneu`, hệ thống vẫn tự fallback sang track câm căn nhịp theo WPM (hoặc truyền `--offline-tts`) để xem trước hình ảnh, chạy QA và test bình thường.
+```bash
+# Cách 2 (không cần cài Rust): tải binary dựng sẵn vào ~/.vieneu + tải model q8 (~186 MB)
+mkdir -p ~/.vieneu
+curl -fL https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest/download/vieneu-linux-x86_64.tar.gz \
+  | tar -xz --strip-components=1 -C ~/.vieneu
+~/.vieneu/vieneu download --model q8
+```
+
+*(macOS / Windows: tải gói tương ứng tại [vuisme/VieNeu-TTS-Rust Releases](https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest), giải nén vào `~/.vieneu` và chạy `vieneu download --model q8`.)*
+
+```bash
+# Cách 3 (tuỳ chọn): nối tới server `vieneu serve` / Docker đang chạy sẵn
+export VIENEU_SERVER_URL=http://127.0.0.1:8080
+```
+
+> Thứ tự tự dò `vieneu`: `VIENEU_BIN` → `tts/target/release/vieneu` → `~/.vieneu/vieneu` → `PATH`. Nếu chưa build/cài `vieneu`, hệ thống vẫn tự fallback sang track câm căn nhịp theo WPM (hoặc truyền `--offline-tts`) để xem trước hình ảnh, chạy QA và test bình thường.
 
 ---
 
@@ -165,4 +175,4 @@ node core/audio/mix-master.mjs \
 
 ## Giấy phép
 
-Phát hành theo [MIT License](LICENSE). `VieNeu-TTS-Rust` (công cụ TTS tích hợp ngoài) phát hành theo Apache-2.0.
+Phát hành theo [MIT License](LICENSE). Thành phần `VieNeu-TTS-Rust` trong [`tts/`](tts/LICENSE) phát hành theo [Apache-2.0](tts/LICENSE).

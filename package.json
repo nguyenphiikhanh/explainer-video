@@ -43,6 +43,8 @@
     "build:gallery": "node core/scripts/build-gallery.mjs",
     "build:readmes": "node core/scripts/build-readmes.mjs",
     "build:cards": "node core/scripts/build-readme-assets.mjs",
+    "build:tts": "cargo build --release --manifest-path tts/Cargo.toml --bin vieneu",
+    "tts:download": "node core/audio/vieneu-tts.mjs --download",
     "mcp": "node core/mcp/server.mjs",
     "trailer": "node core/scripts/build-launch-trailer.mjs",
     "test:thumbnails": "node --test skills/explainer-video/scripts/thumbnail.test.mjs",
