@@ -44,7 +44,7 @@ const TOOLS = [
     name: "open_explainer_studio",
     title: "Open Explainer Studio",
     description:
-      "Browse 100+ YouTube 3D & animation styles and developer 3D launches in Explainer Video Studio. Search 132 deterministic templates, preview palettes, choose 16:9 or 9:16 and start a video prompt.",
+      "Browse the Vietnamese Biting Satire & Roast style (vn-sarcastic-roast) in Explainer Video Studio. Preview palettes, choose 16:9 or 9:16 and start a video prompt.",
     inputSchema: {
       type: "object",
       properties: {
@@ -98,7 +98,7 @@ const TOOLS = [
     inputSchema: {
       type: "object",
       properties: {
-        styleId: { type: "string", description: "Style folder slug, e.g., 'vox-halftone' or 'kurzgesagt-cosmos'" },
+        styleId: { type: "string", description: "Style folder slug, e.g., 'vn-sarcastic-roast'" },
       },
       required: ["styleId"],
     },

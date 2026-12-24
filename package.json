@@ -1,7 +1,7 @@
 {
   "name": "explainer-video",
   "version": "4.0.0",
-  "description": "Replicate 100+ iconic YouTube 3D & animation channels (Vox, Kurzgesagt, Fern, 3Blue1Brown, LEMMiNO, Branch Education) and explore developer 3D launch styles in pure Three.js/Canvas code ($0 AI generation cost).",
+  "description": "Create Vietnamese biting satire & roast explainer videos (vn-sarcastic-roast) in pure Canvas code with Vietnamese neural TTS (vi-VN) at $0 AI video cost.",
   "type": "module",
   "bin": {
     "explainer-video": "./core/cli.mjs"

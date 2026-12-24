@@ -1,0 +1,43 @@
+{
+  "id": "vn-sarcastic-roast",
+  "station": "02-viral-shorts",
+  "stationTitleEn": "Viral Shorts & Countdowns",
+  "stationTitleZh": "爆款短视频与盘点打榜",
+  "order": 1,
+  "titleEn": "Vietnamese Biting Satire & Roast",
+  "titleZh": "越南语犀利讽刺吐槽秀",
+  "taglineEn": "Glossy guru promises slashed by red marker, a four-step upsell funnel, and a deadpan stamp that exposes who actually got rich.",
+  "taglineZh": "红笔划破暴富谎言、四层割韭菜漏斗与冷面红章，用越南语犀利嘲讽收尾。",
+  "palette": [
+    "#121015",
+    "#F5EFE0",
+    "#FF2E43",
+    "#FFE033",
+    "#27E6A4",
+    "#18161C",
+    "#8E8A96"
+  ],
+  "bgm": "editorial_pulse",
+  "demoTitleEn": "Bí Kíp Giàu Nhanh Trong 7 Ngày (Của Thầy)",
+  "demoTitleZh": "七天暴富秘籍（仅限导师本人）",
+  "duration": 24,
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "tech": [
+    "HiDPI Canvas 2D editorial caricature cast and halftone newsprint textures",
+    "Deterministic red marker slash-throughs, magnifying-glass reveals, and spring-slammed rubber stamps",
+    "Native Vietnamese Unicode typography and dual-aspect 16:9 / 9:16 roast choreography"
+  ],
+  "bestForEn": [
+    "Vietnamese biting satire, roasting, and social commentary",
+    "Exposing get-rich-quick gurus, toxic hustle culture, and hype",
+    "Mocking expectations-vs-reality and ironic countdown Shorts"
+  ],
+  "bestForZh": [
+    "越南语犀利讽刺、吐槽与反讽短片",
+    "拆穿暴富课程、职场画饼与伪科学套路",
+    "反差对比与冷幽默盘点短视频"
+  ]
+}

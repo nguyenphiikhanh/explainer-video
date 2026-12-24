@@ -2,7 +2,7 @@
 """
 explainer-video · core/audio/tts_align.py
 Free Neural TTS & Word/Sentence Timestamp Alignment:
-1. Primary: edge-tts (zero API key, neural English & Chinese voices + exact boundary cues -> captions.json + .srt).
+1. Primary: edge-tts (zero API key, neural Vietnamese voices + exact boundary cues -> captions.json + .srt).
 2. Offline Fallback: macOS `say` + FFmpeg (guarantees local offline tests & previews always succeed).
 """
 
@@ -11,16 +11,15 @@ import asyncio
 import json
 import os
 import platform
+import re
 import shutil
 import subprocess
 import tempfile
 
 
 DEFAULT_VOICES = {
-    "en": "en-US-ChristopherNeural",
-    "en-female": "en-US-AriaNeural",
-    "zh": "zh-CN-YunxiNeural",
-    "zh-female": "zh-CN-XiaoxiaoNeural",
+    "vi": "vi-VN-NamMinhNeural",
+    "vi-female": "vi-VN-HoaiMyNeural",
 }
 
 
@@ -112,7 +111,7 @@ def probe_duration(media_path: str) -> float:
 def fallback_offline_tts(text: str, out_wav: str, lang: str) -> tuple:
     """Offline fallback using macOS `say` if available, else clean silence paced at natural WPM."""
     os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
-    clauses = [s.strip() for s in text.replace("。", ".").replace("！", "!").split(".") if s.strip()]
+    clauses = [s.strip() for s in re.split(r"(?<=[.!?。！？])\s+|(?<=[。！？])", text.strip()) if s.strip()]
     if not clauses:
         clauses = [text.strip() or "Explainer video"]
 
@@ -120,7 +119,7 @@ def fallback_offline_tts(text: str, out_wav: str, lang: str) -> tuple:
         with tempfile.NamedTemporaryFile(suffix=".aiff", delete=False) as tf:
             tmp_aiff = tf.name
         try:
-            voice_arg = ["-v", "Tingting"] if lang.startswith("zh") else ["-v", "Samantha"]
+            voice_arg = ["-v", "Linh"]
             subprocess.run(["say", *voice_arg, "-o", tmp_aiff, text], check=True)
             subprocess.run([
                 "ffmpeg", "-y", "-i", tmp_aiff, "-ar", "48000", "-ac", "2", out_wav
@@ -152,8 +151,8 @@ def fallback_offline_tts(text: str, out_wav: str, lang: str) -> tuple:
     return dur, cues
 
 
-def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: str = None, lang: str = "en", voice: str = None, rate: str = "+0%", force_offline: bool = False) -> dict:
-    chosen_voice = voice or DEFAULT_VOICES.get(lang, DEFAULT_VOICES["en"])
+def generate_voiceover(text: str, out_wav: str, out_json: str = None, out_srt: str = None, lang: str = "vi", voice: str = None, rate: str = "+0%", force_offline: bool = False) -> dict:
+    chosen_voice = voice or DEFAULT_VOICES.get(lang, DEFAULT_VOICES["vi"])
     os.makedirs(os.path.dirname(os.path.abspath(out_wav)), exist_ok=True)
 
     engine_used = "edge-tts"
@@ -202,7 +201,7 @@ def main():
     p = argparse.ArgumentParser(description="Generate neural TTS voiceover + word-aligned captions")
     p.add_argument("--text", help="Narration script text")
     p.add_argument("--script-file", help="Path to text file containing narration")
-    p.add_argument("--lang", default="en", help="Language preset: en, en-female, zh, zh-female")
+    p.add_argument("--lang", default="vi", choices=list(DEFAULT_VOICES.keys()), help="Vietnamese voice preset: vi, vi-female")
     p.add_argument("--voice", default=None, help="Explicit edge-tts voice name")
     p.add_argument("--rate", default="+0%", help="Speech rate adjustment, e.g. +5%%")
     p.add_argument("--offline", action="store_true", help="Force local offline TTS fallback")

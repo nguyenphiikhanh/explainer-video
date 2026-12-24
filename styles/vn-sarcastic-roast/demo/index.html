@@ -1,0 +1,1772 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bí Kíp Giàu Nhanh Trong 7 Ngày (Của Thầy) · vn-sarcastic-roast</title>
+</head>
+<body>
+<script type="module">
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { clamp, lerp, smoothstep, spring, Easing, createRng, noise2D, withAlpha, TAU } from "/core/runtime/motion.js";
+import { resolveScene, drawCutTransition, drawStyledCaptions } from "/core/runtime/cinema.js";
+import { drawMarkerStroke } from "/core/runtime/sketch-fx.js";
+
+const SANS = '"Noto Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const SERIF = '"Noto Serif", Georgia, "Times New Roman", serif';
+const MONO = '"Noto Sans Mono", Menlo, Consolas, monospace';
+
+const C = {
+  bg: "#121015",
+  bgAlt: "#1B1822",
+  paper: "#F5EFE0",
+  paperWarm: "#EFE4CC",
+  ink: "#18161C",
+  red: "#FF2E43",
+  redDark: "#B91326",
+  yellow: "#FFE033",
+  green: "#27E6A4",
+  greenDark: "#0E9F6E",
+  muted: "#6B6575",
+  mutedLight: "#B3ACBE",
+  white: "#FCFBF7",
+  gold: "#F5B82E",
+  skin: "#FCE5CD",
+  pale: "#D9E4EC",
+};
+
+const SCENES = [
+  { id: "bait", title: "Bẫy Miễn Phí", start: 0.0, end: 4.0 },
+  { id: "funnel", title: "Phễu Lùa Gà", start: 4.0, end: 8.5 },
+  { id: "flex", title: "Soi Flex Ảo", start: 8.5, end: 13.0 },
+  { id: "chart", title: "Ai Mới Giàu?", start: 13.0, end: 17.5 },
+  { id: "blame", title: "Đổ Lỗi", start: 17.5, end: 21.0 },
+  { id: "verdict", title: "Chốt Hạ", start: 21.0, end: 24.0 },
+];
+const CUTS = SCENES.slice(1).map((s) => s.start);
+
+const CAPTIONS = [
+  { start: 0.15, end: 3.85, text: "Nghe đồn học 7 ngày là tự do tài chính. Thấy mùi quen quen chưa?" },
+  { start: 4.15, end: 8.35, text: "Vào cửa 0 đồng, ra cửa âm ví. Phễu càng sâu, Thầy càng thương." },
+  { start: 8.65, end: 12.85, text: "Siêu xe thuê theo giờ, biệt thự chụp ké cổng — diễn sâu hơn phim giờ vàng." },
+  { start: 13.15, end: 17.35, text: "Thầy không hề nói dối chuyện giàu nhanh. Chỉ quên nói... là ai giàu thôi." },
+  { start: 17.65, end: 20.85, text: "Học xong vẫn nghèo? Chắc chắn tại bạn thiếu khát khao — mời mua gói VIP." },
+  { start: 21.1, end: 23.85, text: "Bí kíp giàu nhanh nhất lịch sử: mở lớp dạy người khác cách giàu nhanh." },
+];
+
+const EVENTS = [
+  { t: 0.1, sfx: "pop", gain: 0.7 },
+  { t: 1.95, sfx: "marker", gain: 0.85 },
+  { t: 2.25, sfx: "stamp", gain: 0.95 },
+  { t: 4.0, sfx: "paper_flip", gain: 0.72 },
+  { t: 4.35, sfx: "pop", gain: 0.65 },
+  { t: 5.1, sfx: "pop", gain: 0.72 },
+  { t: 5.85, sfx: "pop", gain: 0.78 },
+  { t: 6.6, sfx: "stamp", gain: 0.92 },
+  { t: 8.5, sfx: "whoosh", gain: 0.72 },
+  { t: 9.25, sfx: "stamp", gain: 0.82 },
+  { t: 10.55, sfx: "stamp", gain: 0.85 },
+  { t: 11.85, sfx: "stamp", gain: 0.9 },
+  { t: 13.0, sfx: "paper_flip", gain: 0.74 },
+  { t: 14.2, sfx: "riser", gain: 0.62 },
+  { t: 15.8, sfx: "sub_drop", gain: 0.82 },
+  { t: 17.5, sfx: "shutter", gain: 0.75 },
+  { t: 18.7, sfx: "pop", gain: 0.75 },
+  { t: 19.55, sfx: "stamp", gain: 0.95 },
+  { t: 21.0, sfx: "stomp", gain: 0.92 },
+  { t: 22.1, sfx: "stamp", gain: 0.88 },
+];
+
+const TIERS = [
+  { price: "0đ", name: "Hội thảo miễn phí", roast: "Nghe khen Thầy 3 tiếng + 45 phút chốt đơn", level: 0.18 },
+  { price: "2 TRIỆU", name: "Khóa 'Khai mở tư duy'", roast: "3 file PDF tải miễn phí trên Google", level: 0.42 },
+  { price: "25 TRIỆU", name: "Phòng Kín Triệu Phú", roast: "Nơi học viên tự vỗ tay cho nhau đỡ tủi", level: 0.72 },
+  { price: "99 TRIỆU", name: "Ăn tối riêng cùng Thầy", roast: "Đặc quyền: học viên tự chia nhau tiền bàn", level: 1.0 },
+];
+
+const FLEX_CARDS = [
+  {
+    kind: "car",
+    flex: "Siêu xe triệu đô",
+    truth: "Thuê 2 tiếng chụp đủ 300 ảnh đăng cả năm",
+    tag: "XE THUÊ THEO GIỜ",
+  },
+  {
+    kind: "villa",
+    flex: "Biệt thự view biển",
+    truth: "Đứng nhờ trước cổng resort 5 phút rồi té",
+    tag: "CHỤP KÉ SẢNH",
+  },
+  {
+    kind: "orders",
+    flex: "Học viên chốt đơn ầm ầm",
+    truth: "99% là nhân viên công ty tự đổi nick nhắn",
+    tag: "TOÀN NICK ẢO",
+  },
+];
+
+const stage = new ExplainerStage({
+  id: "vn-sarcastic-roast",
+  title: "Bí Kíp Giàu Nhanh Trong 7 Ngày (Của Thầy)",
+  bg: C.bg,
+  duration: 24,
+  fps: 30,
+  chapters: SCENES.map((s) => ({ start: s.start, end: s.end, title: s.title })),
+  events: EVENTS,
+  captions: CAPTIONS,
+});
+stage.meta.bgm = "editorial_pulse";
+stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
+
+// ---------- Reusable Drawing Primitives ----------
+
+function drawHalftoneBackdrop(st, t, lightMode = false) {
+  const { ctx, W, H } = st;
+  ctx.save();
+  ctx.fillStyle = lightMode ? C.paper : C.bg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle radial vignette
+  const rg = ctx.createRadialGradient(W * 0.5, H * 0.45, Math.min(W, H) * 0.1, W * 0.5, H * 0.5, Math.max(W, H) * 0.78);
+  if (lightMode) {
+    rg.addColorStop(0, "rgba(255, 252, 240, 0.35)");
+    rg.addColorStop(1, "rgba(180, 155, 110, 0.24)");
+  } else {
+    rg.addColorStop(0, "rgba(56, 42, 74, 0.42)");
+    rg.addColorStop(1, "rgba(8, 7, 10, 0.85)");
+  }
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Editorial halftone dots along corners
+  const step = st.isPortrait ? 34 : 38;
+  ctx.fillStyle = lightMode ? "rgba(24, 22, 28, 0.065)" : "rgba(255, 224, 51, 0.055)";
+  for (let y = step * 0.5; y < H; y += step) {
+    for (let x = step * 0.5; x < W; x += step) {
+      const dx = (x - W * 0.5) / (W * 0.5);
+      const dy = (y - H * 0.5) / (H * 0.5);
+      const dist = Math.hypot(dx, dy);
+      if (dist < 0.58) continue;
+      const r = clamp((dist - 0.55) * 4.4, 0.8, 3.6);
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, TAU);
+      ctx.fill();
+    }
+  }
+
+  // Deterministic paper fiber flecks
+  const rng = createRng(9041);
+  ctx.strokeStyle = lightMode ? "rgba(24, 22, 28, 0.05)" : "rgba(255, 255, 255, 0.04)";
+  ctx.lineWidth = 1.2;
+  for (let i = 0; i < 42; i++) {
+    const px = rng() * W;
+    const py = rng() * H;
+    const len = 8 + rng() * 20;
+    const ang = rng() * TAU;
+    ctx.beginPath();
+    ctx.moveTo(px, py);
+    ctx.lineTo(px + Math.cos(ang) * len, py + Math.sin(ang) * len);
+    ctx.stroke();
+  }
+
+  // Top mocking editorial ticker strip (decorative)
+  const stripH = st.isPortrait ? 44 : 38;
+  ctx.fillStyle = C.yellow;
+  ctx.fillRect(0, 0, W, stripH);
+  ctx.fillStyle = C.ink;
+  ctx.fillRect(0, stripH, W, 3);
+  const tickerText = "BÁO CÀ KHỊA · CHÂM BIẾM THẲNG MẶT · KHÔNG DÀNH CHO NGƯỜI HAY TỰ ÁI · ";
+  ctx.font = `900 ${st.isPortrait ? 18 : 17}px ${MONO}`;
+  const tickerW = Math.max(420, Math.ceil(ctx.measureText(tickerText).width));
+  const scroll = (t * 90) % tickerW;
+  for (let k = -1; k < Math.ceil(W / tickerW) + 2; k++) {
+    st.drawText(tickerText, k * tickerW - scroll, stripH * 0.5 + 1, {
+      size: st.isPortrait ? 18 : 17,
+      weight: 900,
+      family: MONO,
+      color: C.ink,
+      baseline: "middle",
+      decorative: true,
+    });
+  }
+  ctx.restore();
+}
+
+function drawPaperCard(ctx, x, y, w, h, opts = {}) {
+  const {
+    bg = C.paper,
+    border = C.ink,
+    shadow = C.ink,
+    shadowOff = 10,
+    radius = 12,
+    borderW = 3.5,
+    accentBar = null,
+    accentH = 10,
+  } = opts;
+  ctx.save();
+  // Hard editorial comic offset shadow
+  ctx.fillStyle = shadow;
+  ctx.beginPath();
+  ctx.roundRect(x + shadowOff, y + shadowOff, w, h, radius);
+  ctx.fill();
+
+  // Main card surface
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+
+  if (accentBar) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+    ctx.fillStyle = accentBar;
+    ctx.fillRect(x, y, w, accentH);
+    ctx.restore();
+  }
+
+  ctx.strokeStyle = border;
+  ctx.lineWidth = borderW;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.stroke();
+  ctx.restore();
+}
+
+function drawRubberStamp(st, text, cx, cy, angle, localT, opts = {}) {
+  if (localT <= 0) return;
+  const {
+    color = C.red,
+    size = st.isPortrait ? 34 : 38,
+    maxWidth = st.isPortrait ? 660 : 620,
+    seed = 505,
+  } = opts;
+  const sp = spring(localT, { stiffness: 460, damping: 20 });
+  const sc = lerp(2.15, 1.0, clamp(sp, 0, 1.15));
+  const alpha = clamp(localT / 0.08, 0, 1);
+
+  const ctx = st.ctx;
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.rotate(angle);
+  ctx.scale(sc, sc);
+  ctx.globalAlpha = alpha * 0.94;
+
+  ctx.font = `900 ${size}px ${SANS}`;
+  const measured = Math.min(maxWidth, ctx.measureText(text).width);
+  const padX = 28;
+  const padY = 14;
+  const bw = measured + padX * 2;
+  const bh = size + padY * 2;
+
+  // Translucent ink wash inside stamp so text pops cleanly over anything
+  ctx.fillStyle = withAlpha(C.paper, 0.92);
+  ctx.beginPath();
+  ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 8);
+  ctx.fill();
+
+  // Outer + inner distressed rubber stamp border
+  ctx.strokeStyle = color;
+  ctx.lineWidth = 6;
+  ctx.beginPath();
+  ctx.roundRect(-bw / 2, -bh / 2, bw, bh, 8);
+  ctx.stroke();
+
+  ctx.lineWidth = 2.2;
+  ctx.setLineDash([12, 4, 24, 3]);
+  ctx.beginPath();
+  ctx.roundRect(-bw / 2 + 7, -bh / 2 + 7, bw - 14, bh - 14, 4);
+  ctx.stroke();
+  ctx.setLineDash([]);
+
+  // Deterministic ink splatter flecks on slam impact
+  const rng = createRng(seed);
+  ctx.fillStyle = withAlpha(color, 0.55);
+  for (let i = 0; i < 16; i++) {
+    const a = rng() * TAU;
+    const dist = (bw * 0.45 + rng() * 32) * clamp(localT * 6, 0.2, 1);
+    const fx = Math.cos(a) * dist * 1.1;
+    const fy = Math.sin(a) * (bh * 0.55 + rng() * 26);
+    ctx.beginPath();
+    ctx.arc(fx, fy, 1.8 + rng() * 3.2, 0, TAU);
+    ctx.fill();
+  }
+
+  st.drawText(text, 0, 1, {
+    size,
+    weight: 900,
+    family: SANS,
+    color,
+    align: "center",
+    baseline: "middle",
+    maxWidth,
+    alpha: alpha * 0.96,
+    role: "stamp",
+  });
+  ctx.restore();
+}
+
+// ---------- Expressive Caricature Cast ----------
+
+function drawGuru(ctx, x, y, s, t, pose = "brag") {
+  const bob = Math.sin(t * 4.5) * 4 * s;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(s, s);
+
+  // Ground oval shadow
+  ctx.fillStyle = "rgba(0,0,0,0.34)";
+  ctx.beginPath();
+  ctx.ellipse(0, 152, 92, 18, 0, 0, TAU);
+  ctx.fill();
+
+  // Suit torso (flashy dark blazer + gold tie)
+  ctx.fillStyle = "#1E1C26";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(-64, 22, 128, 128, 28);
+  ctx.fill();
+  ctx.stroke();
+
+  // White shirt V + gold tie
+  ctx.fillStyle = C.white;
+  ctx.beginPath();
+  ctx.moveTo(-26, 22);
+  ctx.lineTo(0, 88);
+  ctx.lineTo(26, 22);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = C.gold;
+  ctx.beginPath();
+  ctx.moveTo(-10, 30);
+  ctx.lineTo(10, 30);
+  ctx.lineTo(15, 108);
+  ctx.lineTo(0, 126);
+  ctx.lineTo(-15, 108);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Gold lapel badge ("VIP")
+  ctx.fillStyle = C.yellow;
+  ctx.beginPath();
+  ctx.arc(36, 62, 11, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+
+  // Arms by pose
+  ctx.lineCap = "round";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 14;
+  if (pose === "point") {
+    // Dramatic finger point left
+    ctx.beginPath();
+    ctx.moveTo(-58, 56);
+    ctx.lineTo(-128, 16 + Math.sin(t * 14) * 5);
+    ctx.stroke();
+    ctx.strokeStyle = "#1E1C26";
+    ctx.lineWidth = 8;
+    ctx.stroke();
+    // Pointing hand
+    ctx.fillStyle = C.skin;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(-132, 14 + Math.sin(t * 14) * 5, 14, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+  } else if (pose === "run") {
+    const swing = Math.sin(t * 16) * 26;
+    ctx.beginPath();
+    ctx.moveTo(-56, 56);
+    ctx.lineTo(-96, 86 + swing);
+    ctx.moveTo(56, 56);
+    ctx.lineTo(104, 34 - swing);
+    ctx.stroke();
+    // Cash bag in hand
+    ctx.fillStyle = C.green;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(84, 24 - swing, 46, 34, 8);
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // Brag pose waving fake luxury car keyfob
+    const wave = Math.sin(t * 6) * 8;
+    ctx.beginPath();
+    ctx.moveTo(-58, 56);
+    ctx.lineTo(-95, 112);
+    ctx.moveTo(58, 56);
+    ctx.lineTo(106, -4 + wave);
+    ctx.stroke();
+    ctx.fillStyle = C.skin;
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(108, -8 + wave, 14, 0, TAU);
+    ctx.fill();
+    ctx.stroke();
+    // Shiny golden fob dangling
+    ctx.fillStyle = C.yellow;
+    ctx.beginPath();
+    ctx.roundRect(102, -40 + wave, 22, 32, 6);
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  // Head
+  ctx.fillStyle = C.skin;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(0, -44, 58, 64, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+
+  // Slick pompadour hair
+  ctx.fillStyle = "#18161C";
+  ctx.beginPath();
+  ctx.moveTo(-56, -54);
+  ctx.quadraticCurveTo(-62, -118, 12, -122);
+  ctx.quadraticCurveTo(72, -122, 64, -76);
+  ctx.quadraticCurveTo(32, -88, -14, -78);
+  ctx.quadraticCurveTo(-40, -72, -56, -54);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Cocky dark sunglasses with animated diagonal glint
+  ctx.fillStyle = "#0B0A0F";
+  ctx.strokeStyle = C.gold;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(-48, -66, 42, 26, 6);
+  ctx.roundRect(6, -66, 42, 26, 6);
+  ctx.fill();
+  ctx.stroke();
+  ctx.beginPath();
+  ctx.moveTo(-6, -54);
+  ctx.lineTo(6, -54);
+  ctx.stroke();
+
+  const glint = ((t * 0.9) % 1) * 34 - 8;
+  ctx.strokeStyle = "rgba(255,255,255,0.65)";
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(-42 + glint, -62);
+  ctx.lineTo(-32 + glint, -44);
+  ctx.moveTo(12 + glint, -62);
+  ctx.lineTo(22 + glint, -44);
+  ctx.stroke();
+
+  // Giant smug toothy grin
+  ctx.fillStyle = C.white;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.moveTo(-30, -18);
+  ctx.quadraticCurveTo(2, -12, 34, -22);
+  ctx.quadraticCurveTo(26, 8, -2, 6);
+  ctx.quadraticCurveTo(-24, 4, -30, -18);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Tooth sparkle
+  const spk = 0.55 + 0.45 * Math.sin(t * 9);
+  ctx.strokeStyle = C.yellow;
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(32, -16 - 9 * spk);
+  ctx.lineTo(32, -16 + 9 * spk);
+  ctx.moveTo(32 - 9 * spk, -16);
+  ctx.lineTo(32 + 9 * spk, -16);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawCritic(ctx, x, y, s, t, pose = "deadpan") {
+  const bob = Math.sin(t * 2.8 + 1.2) * 2.5 * s;
+  ctx.save();
+  ctx.translate(x, y + bob);
+  ctx.scale(s, s);
+
+  // Shadow
+  ctx.fillStyle = "rgba(0,0,0,0.28)";
+  ctx.beginPath();
+  ctx.ellipse(0, 148, 82, 16, 0, 0, TAU);
+  ctx.fill();
+
+  // Casual shirt + red editorial tie
+  ctx.fillStyle = C.paper;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(-54, 24, 108, 120, 24);
+  ctx.fill();
+  ctx.stroke();
+
+  ctx.fillStyle = C.red;
+  ctx.beginPath();
+  ctx.moveTo(-9, 28);
+  ctx.lineTo(9, 28);
+  ctx.lineTo(13, 102);
+  ctx.lineTo(0, 118);
+  ctx.lineTo(-13, 102);
+  ctx.closePath();
+  ctx.fill();
+  ctx.stroke();
+
+  // Arms
+  ctx.lineCap = "round";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 10;
+  if (pose === "clap") {
+    const cl = Math.abs(Math.sin(t * 7.5)) * 18;
+    ctx.beginPath();
+    ctx.moveTo(-50, 56);
+    ctx.lineTo(-14 - cl, 72);
+    ctx.moveTo(50, 56);
+    ctx.lineTo(14 + cl, 72);
+    ctx.stroke();
+  } else if (pose === "point") {
+    ctx.beginPath();
+    ctx.moveTo(-50, 56);
+    ctx.lineTo(-116, 10);
+    ctx.moveTo(50, 56);
+    ctx.lineTo(74, 102);
+    ctx.stroke();
+    // Red felt marker in left hand
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 10;
+    ctx.beginPath();
+    ctx.moveTo(-110, 18);
+    ctx.lineTo(-142, -16);
+    ctx.stroke();
+  } else {
+    ctx.beginPath();
+    ctx.moveTo(-50, 56);
+    ctx.lineTo(-76, 108);
+    ctx.moveTo(50, 56);
+    ctx.lineTo(76, 108);
+    ctx.stroke();
+  }
+
+  // Head
+  ctx.fillStyle = C.white;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(0, -40, 56, 60, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+
+  // Messy tuft hair
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.moveTo(-26, -96);
+  ctx.lineTo(-14, -118);
+  ctx.lineTo(-2, -98);
+  ctx.lineTo(14, -116);
+  ctx.lineTo(24, -95);
+  ctx.stroke();
+
+  // Deadpan half-lidded eyes with raised sarcastic eyebrow
+  const blink = (t % 3.6) > 3.48;
+  for (const ex of [-20, 18]) {
+    if (blink) {
+      ctx.beginPath();
+      ctx.moveTo(ex - 11, -48);
+      ctx.lineTo(ex + 11, -48);
+      ctx.stroke();
+    } else {
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.arc(ex - 3, -44, 5.5, 0, TAU);
+      ctx.fill();
+      // Heavy bored upper eyelid
+      ctx.beginPath();
+      ctx.moveTo(ex - 14, -52);
+      ctx.lineTo(ex + 14, -50);
+      ctx.stroke();
+    }
+  }
+  // One eyebrow cocked high in disbelief
+  ctx.lineWidth = 4.5;
+  ctx.beginPath();
+  ctx.moveTo(-34, -64);
+  ctx.lineTo(-6, -62);
+  ctx.moveTo(4, -66);
+  ctx.quadraticCurveTo(20, -82, 34, -68);
+  ctx.stroke();
+
+  // Sly side-smirk
+  ctx.beginPath();
+  ctx.moveTo(-22, -10);
+  ctx.quadraticCurveTo(4, -8, 26, -18);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+function drawStudent(ctx, x, y, s, t) {
+  const shiver = Math.sin(t * 22) * 1.4 * s;
+  ctx.save();
+  ctx.translate(x + shiver, y);
+  ctx.scale(s, s);
+
+  // Torso
+  ctx.fillStyle = "#5B6478";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.roundRect(-52, 28, 104, 112, 22);
+  ctx.fill();
+  ctx.stroke();
+
+  // Holding upside-down empty wallet
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 9;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(48, 60);
+  ctx.lineTo(96, 36);
+  ctx.stroke();
+  ctx.fillStyle = "#6E473B";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(88, 12, 54, 34, 6);
+  ctx.fill();
+  ctx.stroke();
+  // Tiny moth fluttering out of wallet
+  const mx = 115 + Math.sin(t * 9) * 14;
+  const my = 68 + ((t * 28) % 34);
+  ctx.strokeStyle = C.muted;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(mx - 8, my - 4);
+  ctx.quadraticCurveTo(mx, my + 4, mx + 8, my - 4);
+  ctx.stroke();
+
+  // Pale drained head
+  ctx.fillStyle = C.pale;
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.ellipse(0, -36, 54, 58, 0, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+
+  // Tired eyes + dark bags
+  for (const ex of [-18, 18]) {
+    ctx.fillStyle = C.ink;
+    ctx.beginPath();
+    ctx.arc(ex, -42, 4.8, 0, TAU);
+    ctx.fill();
+    ctx.strokeStyle = "#7D8CA3";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.arc(ex, -37, 11, 0.2, Math.PI - 0.2);
+    ctx.stroke();
+  }
+  // Sweat drop
+  ctx.fillStyle = "#5BC0EB";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  ctx.moveTo(-42, -62);
+  ctx.quadraticCurveTo(-52, -44, -42, -42);
+  ctx.quadraticCurveTo(-32, -44, -42, -62);
+  ctx.fill();
+  ctx.stroke();
+
+  // Wobbly sad mouth
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 4.2;
+  ctx.beginPath();
+  ctx.moveTo(-20, -8);
+  ctx.quadraticCurveTo(0, -20, 20, -6);
+  ctx.stroke();
+
+  ctx.restore();
+}
+
+// ---------- Act 1 (0 - 4s): Glossy Trap Slashed by Red Marker ----------
+
+function drawAct1Bait(st, lt, t) {
+  const { ctx, W, H, safe, isPortrait } = st;
+  const enter = spring(lt, { stiffness: 320, damping: 24 });
+  const slashP = clamp((lt - 1.85) / 0.42, 0, 1);
+  const stampT = lt - 2.25;
+
+  const cardX = isPortrait ? safe.left + 16 : safe.left + 26;
+  const cardY = isPortrait ? safe.top + 38 : safe.top + 68;
+  const cardW = isPortrait ? safe.w - 32 : 1120;
+  const cardH = isPortrait ? 650 : 710;
+
+  ctx.save();
+  ctx.translate(cardX + cardW * 0.5, cardY + cardH * 0.5);
+  ctx.scale(lerp(0.86, 1, enter), lerp(0.86, 1, enter));
+  ctx.translate(-(cardX + cardW * 0.5), -(cardY + cardH * 0.5));
+
+  drawPaperCard(ctx, cardX, cardY, cardW, cardH, {
+    bg: "#1B1822",
+    border: C.gold,
+    shadow: C.yellow,
+    shadowOff: 12,
+    borderW: 5,
+    accentBar: C.gold,
+    accentH: 14,
+  });
+
+  // Top shiny badge
+  st.drawChip("QUẢNG CÁO TRÀN MÀN HÌNH · 0Đ", cardX + cardW * 0.5, cardY + 42, {
+    align: "center",
+    size: isPortrait ? 20 : 21,
+    bg: withAlpha(C.green, 0.16),
+    border: C.green,
+    color: C.green,
+    family: MONO,
+  });
+
+  // Glossy fake headline
+  st.drawText("TỰ DO TÀI CHÍNH SAU 7 NGÀY", cardX + cardW * 0.5, cardY + (isPortrait ? 175 : 180), {
+    size: isPortrait ? 48 : 58,
+    weight: 900,
+    family: SANS,
+    color: C.yellow,
+    align: "center",
+    baseline: "middle",
+    maxWidth: cardW - 76,
+  });
+
+  // Ridiculous number
+  st.drawText("500 TRIỆU / THÁNG", cardX + cardW * 0.5, cardY + (isPortrait ? 310 : 335), {
+    size: isPortrait ? 72 : 96,
+    weight: 900,
+    family: SANS,
+    color: C.green,
+    align: "center",
+    baseline: "middle",
+    maxWidth: cardW - 76,
+  });
+
+  // Fine promises
+  st.drawText("Không cần vốn · Không cần kinh nghiệm · Chỉ cần ngồi bấm điện thoại", cardX + cardW * 0.5, cardY + (isPortrait ? 430 : 470), {
+    size: isPortrait ? 26 : 30,
+    weight: 700,
+    family: SANS,
+    color: C.white,
+    align: "center",
+    baseline: "middle",
+    maxWidth: cardW - 84,
+  });
+
+  // Tiny mocking disclaimer at card bottom
+  st.drawText("*Cam kết giàu nhanh — miễn là bạn đóng đủ học phí cho Thầy", cardX + cardW * 0.5, cardY + cardH - 54, {
+    size: isPortrait ? 20 : 22,
+    weight: 600,
+    family: SANS,
+    color: C.mutedLight,
+    align: "center",
+    baseline: "middle",
+    maxWidth: cardW - 80,
+  });
+
+  // Aggressive red felt-marker X-slash across fake number
+  if (slashP > 0) {
+    const p1 = clamp(slashP * 2, 0, 1);
+    const p2 = clamp(slashP * 2 - 1, 0, 1);
+    drawMarkerStroke(
+      ctx,
+      [
+        [cardX + 90, cardY + 235],
+        [cardX + cardW - 90, cardY + 415],
+      ],
+      p1,
+      { color: C.red, width: isPortrait ? 16 : 20, wobble: 3.5, seed: 101 }
+    );
+    drawMarkerStroke(
+      ctx,
+      [
+        [cardX + cardW - 90, cardY + 235],
+        [cardX + 90, cardY + 415],
+      ],
+      p2,
+      { color: C.red, width: isPortrait ? 16 : 20, wobble: 3.5, seed: 202 }
+    );
+  }
+  ctx.restore();
+
+  // Smug Guru character beside or below poster
+  const gx = isPortrait ? W * 0.5 : safe.right - 250;
+  const gy = isPortrait ? cardY + cardH + 340 : H * 0.52;
+  const gs = isPortrait ? 1.55 : 1.5;
+  drawGuru(ctx, gx, gy, gs, t, "brag");
+
+  // Sarcastic label under Guru
+  st.drawChip("“THẦY TRIỆU ĐÔ” (TỰ PHONG)", gx, gy + (isPortrait ? 245 : 230), {
+    align: "center",
+    size: isPortrait ? 21 : 20,
+    bg: C.yellow,
+    border: C.ink,
+    color: C.ink,
+    family: MONO,
+  });
+
+  // Red rubber stamp slamming on card
+  drawRubberStamp(
+    st,
+    "CHỈ CẦN... ĐÓNG TIỀN!",
+    cardX + cardW * 0.5,
+    cardY + (isPortrait ? 520 : 550),
+    -0.09,
+    stampT,
+    { size: isPortrait ? 38 : 46, maxWidth: cardW - 110, seed: 303 }
+  );
+}
+
+// ---------- Act 2 (4.0 - 8.5s): Four-Step Upsell Funnel ----------
+
+function drawAct2Funnel(st, lt, t) {
+  const { ctx, W, safe, isPortrait } = st;
+
+  // Header
+  st.drawChip("HỒI 02 · LỘ TRÌNH VẶT LÔNG", safe.left + 12, safe.top + (isPortrait ? 20 : 12), {
+    size: isPortrait ? 20 : 19,
+    bg: C.red,
+    border: C.ink,
+    color: C.white,
+    family: MONO,
+  });
+  st.drawText("PHỄU “MIỄN PHÍ” BỐN TẦNG", safe.left + 12, safe.top + (isPortrait ? 112 : 98), {
+    size: isPortrait ? 50 : 56,
+    weight: 900,
+    family: SANS,
+    color: C.yellow,
+    baseline: "middle",
+    maxWidth: safe.w - 24,
+  });
+
+  const listW = isPortrait ? safe.w - 24 : 1280;
+  const startY = isPortrait ? safe.top + 170 : safe.top + 152;
+  const rowH = isPortrait ? 210 : 148;
+  const gap = isPortrait ? 26 : 22;
+
+  let activeTier = 0;
+  TIERS.forEach((tier, i) => {
+    const dt = lt - (0.25 + i * 0.78);
+    if (dt < 0) return;
+    activeTier = i + 1;
+    const sp = spring(dt, { stiffness: 360, damping: 24 });
+    const y = startY + i * (rowH + gap);
+    const slideX = lerp(-90, 0, clamp(sp, 0, 1));
+    const isLast = i === TIERS.length - 1;
+
+    ctx.save();
+    ctx.translate(slideX, 0);
+    drawPaperCard(ctx, safe.left + 12, y, listW, rowH, {
+      bg: isLast ? C.yellow : C.paper,
+      border: C.ink,
+      shadow: isLast ? C.red : "#000000",
+      shadowOff: 9,
+      accentBar: isLast ? C.red : C.ink,
+      accentH: 8,
+    });
+
+    // Price pill on the left
+    const badgeW = isPortrait ? 220 : 250;
+    ctx.fillStyle = isLast ? C.red : C.ink;
+    ctx.beginPath();
+    ctx.roundRect(safe.left + 32, y + 26, badgeW, rowH - 46, 10);
+    ctx.fill();
+
+    st.drawText(tier.price, safe.left + 32 + badgeW * 0.5, y + 26 + (rowH - 46) * 0.5, {
+      size: isPortrait ? 34 : 38,
+      weight: 900,
+      family: MONO,
+      color: isLast ? C.white : C.yellow,
+      align: "center",
+      baseline: "middle",
+      maxWidth: badgeW - 20,
+    });
+
+    // Tier title & mocking subtitle
+    const tx = safe.left + 32 + badgeW + 28;
+    const tw = listW - badgeW - 76;
+    st.drawText(`Tầng ${i + 1}: ${tier.name}`, tx, y + (isPortrait ? 66 : 56), {
+      size: isPortrait ? 30 : 32,
+      weight: 900,
+      family: SANS,
+      color: C.ink,
+      baseline: "middle",
+      maxWidth: tw,
+    });
+    st.drawText(`— ${tier.roast}`, tx, y + (isPortrait ? 136 : 108), {
+      size: isPortrait ? 24 : 25,
+      weight: 700,
+      family: SANS,
+      color: isLast ? C.redDark : C.muted,
+      baseline: "middle",
+      maxWidth: tw,
+    });
+    ctx.restore();
+  });
+
+  // Wallet Drain Meter ("VÍ CỦA BẠN")
+  const drainP = smoothstep(0.3, 3.3, lt);
+  if (!isPortrait) {
+    const mx = safe.left + listW + 52;
+    const mw = safe.right - mx - 12;
+    const my = startY;
+    const mh = rowH * 4 + gap * 3;
+    drawPaperCard(ctx, mx, my, mw, mh, { bg: "#1B1822", border: C.red, shadow: "#000000", shadowOff: 9 });
+
+    st.drawText("VÍ HỌC VIÊN", mx + mw * 0.5, my + 48, {
+      size: 26,
+      weight: 900,
+      family: MONO,
+      color: C.white,
+      align: "center",
+      baseline: "middle",
+      maxWidth: mw - 28,
+    });
+
+    const barX = mx + mw * 0.5 - 48;
+    const barY = my + 95;
+    const barW = 96;
+    const barH = mh - 245;
+    ctx.fillStyle = "#0E0C12";
+    ctx.strokeStyle = C.mutedLight;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(barX, barY, barW, barH, 10);
+    ctx.fill();
+    ctx.stroke();
+
+    const fillRatio = Math.max(0.06, 1 - drainP * 0.94);
+    const fillH = barH * fillRatio;
+    ctx.fillStyle = drainP > 0.55 ? C.red : C.green;
+    ctx.beginPath();
+    ctx.roundRect(barX + 5, barY + barH - fillH + 5, barW - 10, Math.max(12, fillH - 10), 6);
+    ctx.fill();
+
+    const balanceVal = Math.round(lerp(100, -126, drainP));
+    st.drawText(`${balanceVal > 0 ? "+" : ""}${balanceVal} TR`, mx + mw * 0.5, my + mh - 96, {
+      size: 40,
+      weight: 900,
+      family: MONO,
+      color: balanceVal < 0 ? C.red : C.green,
+      align: "center",
+      baseline: "middle",
+      maxWidth: mw - 24,
+    });
+    st.drawText(balanceVal < 0 ? "ĐANG GÓP NỢ" : "CÒN TỈNH", mx + mw * 0.5, my + mh - 42, {
+      size: 20,
+      weight: 800,
+      family: SANS,
+      color: C.yellow,
+      align: "center",
+      baseline: "middle",
+      maxWidth: mw - 24,
+    });
+  } else {
+    const my = startY + (rowH + gap) * 4 + 26;
+    const mh = 180;
+    drawPaperCard(ctx, safe.left + 12, my, listW, mh, { bg: "#1B1822", border: C.red, shadow: "#000000", shadowOff: 8 });
+    const balanceVal = Math.round(lerp(100, -126, drainP));
+    st.drawText(`SỐ DƯ VÍ HỌC VIÊN: ${balanceVal > 0 ? "+" : ""}${balanceVal} TRIỆU`, safe.left + 40, my + 52, {
+      size: 30,
+      weight: 900,
+      family: MONO,
+      color: balanceVal < 0 ? C.red : C.green,
+      baseline: "middle",
+      maxWidth: listW - 80,
+    });
+    const bx = safe.left + 40;
+    const bw = listW - 80;
+    ctx.fillStyle = "#0E0C12";
+    ctx.beginPath();
+    ctx.roundRect(bx, my + 98, bw, 46, 10);
+    ctx.fill();
+    ctx.fillStyle = drainP > 0.55 ? C.red : C.green;
+    ctx.beginPath();
+    ctx.roundRect(bx + 4, my + 102, Math.max(24, (bw - 8) * Math.max(0.05, 1 - drainP * 0.95)), 38, 8);
+    ctx.fill();
+  }
+
+  // Final stamp positioned cleanly in header corner so all 4 tiers stay 100% legible
+  drawRubberStamp(
+    st,
+    "MIỄN PHÍ ĐẮT NHẤT!",
+    isPortrait ? safe.right - 215 : safe.left + listW - 210,
+    isPortrait ? safe.top + 44 : safe.top + 78,
+    -0.05,
+    lt - 2.65,
+    { size: isPortrait ? 23 : 28, maxWidth: isPortrait ? 390 : 420, seed: 404 }
+  );
+}
+
+// ---------- Act 3 (8.5 - 13.0s): Magnifying Glass Unmasking Fake Flexes ----------
+
+function drawFlexIcon(ctx, kind, cx, cy, s) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.scale(s, s);
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 4.5;
+  if (kind === "car") {
+    // Sleek yellow sports car silhouette
+    ctx.fillStyle = C.yellow;
+    ctx.beginPath();
+    ctx.moveTo(-110, 22);
+    ctx.lineTo(-92, -8);
+    ctx.lineTo(-34, -36);
+    ctx.lineTo(42, -36);
+    ctx.lineTo(96, -6);
+    ctx.lineTo(116, 22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Cabin glass
+    ctx.fillStyle = "#2A2C3B";
+    ctx.beginPath();
+    ctx.moveTo(-58, -8);
+    ctx.lineTo(-26, -28);
+    ctx.lineTo(34, -28);
+    ctx.lineTo(66, -8);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Wheels
+    for (const wx of [-62, 62]) {
+      ctx.fillStyle = C.ink;
+      ctx.beginPath();
+      ctx.arc(wx, 24, 22, 0, TAU);
+      ctx.fill();
+      ctx.fillStyle = C.paper;
+      ctx.beginPath();
+      ctx.arc(wx, 24, 9, 0, TAU);
+      ctx.fill();
+    }
+  } else if (kind === "villa") {
+    // Fancy villa silhouette + fence bars
+    ctx.fillStyle = "#D8E8F2";
+    ctx.fillRect(-86, -24, 172, 66);
+    ctx.strokeRect(-86, -24, 172, 66);
+    ctx.fillStyle = C.red;
+    ctx.beginPath();
+    ctx.moveTo(-102, -24);
+    ctx.lineTo(0, -64);
+    ctx.lineTo(102, -24);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    // Tall iron fence in foreground ("standing outside!")
+    ctx.strokeStyle = C.ink;
+    ctx.lineWidth = 4;
+    for (let fx = -96; fx <= 96; fx += 24) {
+      ctx.beginPath();
+      ctx.moveTo(fx, -12);
+      ctx.lineTo(fx, 44);
+      ctx.stroke();
+    }
+  } else {
+    // Fake chat screenshot phone with green bubbles
+    ctx.fillStyle = "#1E1C26";
+    ctx.beginPath();
+    ctx.roundRect(-56, -62, 112, 112, 14);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = C.green;
+    ctx.beginPath();
+    ctx.roundRect(-42, -44, 68, 22, 8);
+    ctx.roundRect(-24, -12, 66, 22, 8);
+    ctx.roundRect(-42, 20, 74, 20, 8);
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
+function drawAct3Flex(st, lt) {
+  const { ctx, safe, isPortrait } = st;
+
+  st.drawChip("HỒI 03 · KÍNH LÚP BÓC PHỐT", safe.left + 12, safe.top + (isPortrait ? 20 : 12), {
+    size: isPortrait ? 20 : 19,
+    bg: C.yellow,
+    border: C.ink,
+    color: C.ink,
+    family: MONO,
+  });
+  st.drawText("ẢNH FLEX ĐẸP LUNG LINH... VÀ HẬU TRƯỜNG", safe.left + 12, safe.top + (isPortrait ? 110 : 96), {
+    size: isPortrait ? 42 : 52,
+    weight: 900,
+    family: SANS,
+    color: C.white,
+    baseline: "middle",
+    maxWidth: safe.w - 24,
+  });
+
+  const centers = [];
+
+  if (!isPortrait) {
+    const gap = 36;
+    const cardW = Math.floor((safe.w - 24 - gap * 2) / 3);
+    const cardH = 620;
+    const cardY = safe.top + 154;
+
+    FLEX_CARDS.forEach((item, i) => {
+      const cx = safe.left + 12 + i * (cardW + gap);
+      const revealT = lt - (0.65 + i * 1.25);
+      const revealed = revealT > 0;
+      centers.push({ x: cx + cardW * 0.5, y: cardY + 260 });
+
+      drawPaperCard(ctx, cx, cardY, cardW, cardH, {
+        bg: C.paper,
+        border: revealed ? C.red : C.ink,
+        shadow: revealed ? C.redDark : "#000000",
+        shadowOff: 10,
+        accentBar: revealed ? C.red : C.green,
+        accentH: 10,
+      });
+
+      // Illustration box
+      ctx.fillStyle = "#EAE0C8";
+      ctx.beginPath();
+      ctx.roundRect(cx + 24, cardY + 28, cardW - 48, 220, 10);
+      ctx.fill();
+      drawFlexIcon(ctx, item.kind, cx + cardW * 0.5, cardY + 148, 0.92);
+
+      // Glossy claim
+      st.drawText(`“${item.flex}”`, cx + cardW * 0.5, cardY + 296, {
+        size: 32,
+        weight: 900,
+        family: SANS,
+        color: C.ink,
+        align: "center",
+        baseline: "middle",
+        maxWidth: cardW - 44,
+      });
+
+      // Divider
+      ctx.strokeStyle = C.muted;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([8, 6]);
+      ctx.beginPath();
+      ctx.moveTo(cx + 32, cardY + 338);
+      ctx.lineTo(cx + cardW - 32, cardY + 338);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      if (revealed) {
+        const a = clamp(revealT / 0.25, 0, 1);
+        st.drawText("SỰ THẬT:", cx + 32, cardY + 382, {
+          size: 20,
+          weight: 900,
+          family: MONO,
+          color: C.red,
+          baseline: "middle",
+          alpha: a,
+        });
+        st.drawParagraph(item.truth, cx + 32, cardY + 432, cardW - 64, 38, {
+          size: 27,
+          weight: 800,
+          family: SANS,
+          color: C.ink,
+          alpha: a,
+        });
+        drawRubberStamp(st, item.tag, cx + cardW * 0.5, cardY + 552, -0.07 + i * 0.05, revealT - 0.12, {
+          size: 24,
+          maxWidth: cardW - 72,
+          seed: 600 + i,
+        });
+      } else {
+        st.drawText("Đang kiểm chứng...", cx + cardW * 0.5, cardY + 455, {
+          size: 24,
+          weight: 700,
+          family: MONO,
+          color: C.muted,
+          align: "center",
+          baseline: "middle",
+        });
+      }
+    });
+  } else {
+    // Portrait: 3 crisp horizontal cards stacked vertically
+    const cardW = safe.w - 24;
+    const cardH = 365;
+    const gap = 34;
+    const startY = safe.top + 170;
+
+    FLEX_CARDS.forEach((item, i) => {
+      const cy = startY + i * (cardH + gap);
+      const revealT = lt - (0.65 + i * 1.25);
+      const revealed = revealT > 0;
+      centers.push({ x: safe.left + 160, y: cy + cardH * 0.5 });
+
+      drawPaperCard(ctx, safe.left + 12, cy, cardW, cardH, {
+        bg: C.paper,
+        border: revealed ? C.red : C.ink,
+        shadow: revealed ? C.redDark : "#000000",
+        shadowOff: 9,
+        accentBar: revealed ? C.red : C.green,
+        accentH: 10,
+      });
+
+      // Left icon box
+      ctx.fillStyle = "#EAE0C8";
+      ctx.beginPath();
+      ctx.roundRect(safe.left + 32, cy + 32, 260, cardH - 64, 10);
+      ctx.fill();
+      drawFlexIcon(ctx, item.kind, safe.left + 162, cy + cardH * 0.5 + 8, 0.84);
+
+      const tx = safe.left + 322;
+      const tw = cardW - 344;
+      st.drawText(`“${item.flex}”`, tx, cy + 72, {
+        size: 32,
+        weight: 900,
+        family: SANS,
+        color: C.ink,
+        baseline: "middle",
+        maxWidth: tw,
+      });
+
+      if (revealed) {
+        const a = clamp(revealT / 0.25, 0, 1);
+        st.drawParagraph(`Sự thật: ${item.truth}`, tx, cy + 146, tw, 38, {
+          size: 26,
+          weight: 800,
+          family: SANS,
+          color: C.redDark,
+          alpha: a,
+        });
+        drawRubberStamp(st, item.tag, tx + tw * 0.48, cy + 292, -0.05, revealT - 0.12, {
+          size: 25,
+          maxWidth: tw - 24,
+          seed: 620 + i,
+        });
+      } else {
+        st.drawText("Đang soi kính lúp...", tx, cy + 195, {
+          size: 24,
+          weight: 700,
+          family: MONO,
+          color: C.muted,
+          baseline: "middle",
+        });
+      }
+    });
+  }
+
+  // Sweeping magnifying glass glides from card 1 -> card 2 -> card 3
+  const glide = clamp((lt - 0.2) / 3.2, 0, 1) * 2;
+  const idx = Math.min(1, Math.floor(glide));
+  const frac = Easing.easeInOutCubic(clamp(glide - idx, 0, 1));
+  const gx = lerp(centers[idx].x, centers[idx + 1].x, frac);
+  const gy = lerp(centers[idx].y, centers[idx + 1].y, frac);
+
+  ctx.save();
+  ctx.translate(gx, gy);
+  // Handle
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 18;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(46, 46);
+  ctx.lineTo(106, 106);
+  ctx.stroke();
+  ctx.strokeStyle = C.red;
+  ctx.lineWidth = 10;
+  ctx.stroke();
+  // Lens glass + rim
+  ctx.fillStyle = "rgba(255, 224, 51, 0.16)";
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 11;
+  ctx.beginPath();
+  ctx.arc(0, 0, 68, 0, TAU);
+  ctx.fill();
+  ctx.stroke();
+  ctx.strokeStyle = C.yellow;
+  ctx.lineWidth = 5;
+  ctx.stroke();
+  ctx.restore();
+}
+
+// ---------- Act 4 (13.0 - 17.5s): Brutal Reality Chart ----------
+
+function drawAct4Chart(st, lt, t) {
+  const { ctx, safe, isPortrait } = st;
+
+  const boardX = safe.left + 12;
+  const boardY = safe.top + (isPortrait ? 32 : 24);
+  const boardW = isPortrait ? safe.w - 24 : 1240;
+  const boardH = isPortrait ? 850 : 770;
+
+  drawPaperCard(ctx, boardX, boardY, boardW, boardH, {
+    bg: C.paper,
+    border: C.ink,
+    shadow: "#000000",
+    shadowOff: 12,
+    accentBar: C.red,
+    accentH: 12,
+  });
+
+  st.drawText("BIỂU ĐỒ TÀI SẢN SAU 7 NGÀY HỌC", boardX + 40, boardY + 62, {
+    size: isPortrait ? 38 : 42,
+    weight: 900,
+    family: SANS,
+    color: C.ink,
+    baseline: "middle",
+    maxWidth: boardW - 80,
+  });
+  st.drawText("Đơn vị: triệu VNĐ · Số liệu minh họa châm biếm", boardX + 40, boardY + 108, {
+    size: isPortrait ? 21 : 22,
+    weight: 600,
+    family: MONO,
+    color: C.muted,
+    baseline: "middle",
+    maxWidth: boardW - 80,
+  });
+
+  // Plot area inside card
+  const px0 = boardX + 64;
+  const px1 = boardX + boardW - 64;
+  const pyTop = boardY + 168;
+  const pyBot = boardY + boardH - 92;
+  const pyZero = lerp(pyTop, pyBot, 0.56);
+  const plotW = px1 - px0;
+
+  // Grid lines
+  ctx.save();
+  ctx.strokeStyle = "rgba(24,22,28,0.12)";
+  ctx.lineWidth = 2;
+  for (let g = 0; g <= 4; g++) {
+    const gy = lerp(pyTop, pyBot, g / 4);
+    ctx.beginPath();
+    ctx.moveTo(px0, gy);
+    ctx.lineTo(px1, gy);
+    ctx.stroke();
+  }
+  // Zero baseline
+  ctx.strokeStyle = C.ink;
+  ctx.lineWidth = 3.5;
+  ctx.beginPath();
+  ctx.moveTo(px0, pyZero);
+  ctx.lineTo(px1, pyZero);
+  ctx.stroke();
+  ctx.restore();
+
+  // X-axis ticks
+  const days = ["Ngày 1", "Ngày 3", "Ngày 5", "Ngày 7"];
+  days.forEach((lbl, i) => {
+    const dx = lerp(px0 + 18, px1 - 18, i / 3);
+    st.drawText(lbl, dx, pyBot + 40, {
+      size: 21,
+      weight: 800,
+      family: MONO,
+      color: C.ink,
+      align: "center",
+      baseline: "middle",
+    });
+  });
+
+  // Progressive curves
+  const curveP = Easing.easeOutCubic(clamp((lt - 0.35) / 2.35, 0, 1));
+  const steps = 40;
+  const maxStep = Math.max(1, Math.floor(steps * curveP));
+
+  // Green curve: Guru's bank account skyrockets!
+  ctx.save();
+  ctx.strokeStyle = C.greenDark;
+  ctx.lineWidth = 10;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+  ctx.beginPath();
+  let guruEndX = px0;
+  let guruEndY = pyZero;
+  for (let i = 0; i <= maxStep; i++) {
+    const u = i / steps;
+    const x = px0 + u * plotW;
+    const y = lerp(pyZero - 8, pyTop + 26, Math.pow(u, 1.55));
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+    guruEndX = x;
+    guruEndY = y;
+  }
+  ctx.stroke();
+
+  // Red curve: Student's wallet crashes through the floor!
+  ctx.strokeStyle = C.red;
+  ctx.lineWidth = 10;
+  ctx.beginPath();
+  let stuEndX = px0;
+  let stuEndY = pyZero;
+  for (let i = 0; i <= maxStep; i++) {
+    const u = i / steps;
+    const x = px0 + u * plotW;
+    const stepDrop = Math.pow(u, 1.15) + Math.sin(u * Math.PI * 3) * 0.04;
+    const y = lerp(pyZero + 8, pyBot - 22, clamp(stepDrop, 0, 1));
+    if (i === 0) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+    stuEndX = x;
+    stuEndY = y;
+  }
+  ctx.stroke();
+
+  // Dots at curve tips
+  ctx.fillStyle = C.greenDark;
+  ctx.beginPath();
+  ctx.arc(guruEndX, guruEndY, 10, 0, TAU);
+  ctx.fill();
+  ctx.fillStyle = C.red;
+  ctx.beginPath();
+  ctx.arc(stuEndX, stuEndY, 10, 0, TAU);
+  ctx.fill();
+  ctx.restore();
+
+  // Clear separated badges for both curves
+  if (curveP > 0.55) {
+    const ba = clamp((curveP - 0.55) / 0.3, 0, 1);
+    st.drawChip("TÀI KHOẢN THẦY: +12 TỶ", px1 - 44, pyTop + 104, {
+      align: "right",
+      size: isPortrait ? 23 : 25,
+      bg: C.greenDark,
+      border: C.ink,
+      color: C.white,
+      family: MONO,
+      alpha: ba,
+    });
+    st.drawChip("VÍ HỌC VIÊN: -99 TRIỆU", px1 - 44, pyBot - 118, {
+      align: "right",
+      size: isPortrait ? 23 : 25,
+      bg: C.red,
+      border: C.ink,
+      color: C.white,
+      family: MONO,
+      alpha: ba,
+    });
+  }
+
+  // Critic deadpan commentary beside or below chart
+  if (!isPortrait) {
+    const cx = safe.right - 225;
+    const cy = boardY + 495;
+    drawCritic(ctx, cx, cy, 1.38, t, "point");
+
+    // Speech bubble above Critic
+    const bx = boardX + boardW + 38;
+    const bw = safe.right - bx - 12;
+    const by = boardY + 40;
+    const bh = 215;
+    drawPaperCard(ctx, bx, by, bw, bh, { bg: C.yellow, border: C.ink, shadow: "#000000", shadowOff: 8 });
+    st.drawParagraph("“Ủa, công thức giàu nhanh hoạt động chuẩn ghê!”", bx + 26, by + 68, bw - 52, 42, {
+      size: 29,
+      weight: 900,
+      family: SANS,
+      color: C.ink,
+    });
+  } else {
+    const cy = boardY + boardH + 265;
+    drawCritic(ctx, safe.left + 165, cy, 1.25, t, "point");
+
+    const bx = safe.left + 320;
+    const bw = safe.right - bx - 12;
+    const by = boardY + boardH + 92;
+    const bh = 235;
+    drawPaperCard(ctx, bx, by, bw, bh, { bg: C.yellow, border: C.ink, shadow: "#000000", shadowOff: 8 });
+    st.drawParagraph("“Ủa, công thức giàu nhanh hoạt động chuẩn ghê!”", bx + 28, by + 76, bw - 56, 44, {
+      size: 30,
+      weight: 900,
+      family: SANS,
+      color: C.ink,
+    });
+  }
+}
+
+// ---------- Act 5 (17.5 - 21.0s): Blame-Shifting Comic Showdown ----------
+
+function drawAct5Blame(st, lt, t) {
+  const { ctx, W, safe, isPortrait } = st;
+  const guruEnter = spring(lt - 1.1, { stiffness: 360, damping: 22 });
+  const stampT = lt - 2.05;
+
+  if (!isPortrait) {
+    const gap = 36;
+    const pw = Math.floor((safe.w - 24 - gap) / 2);
+    const ph = 750;
+    const py = safe.top + 38;
+    const lx = safe.left + 12;
+    const rx = lx + pw + gap;
+
+    // Left panel: Drained Student
+    drawPaperCard(ctx, lx, py, pw, ph, { bg: "#262936", border: C.ink, shadow: "#000000", shadowOff: 10 });
+    st.drawChip("HỌC VIÊN (VÍ CÒN 12.000Đ)", lx + 28, py + 28, {
+      size: 20,
+      bg: "#3B4254",
+      border: C.mutedLight,
+      color: C.white,
+      family: MONO,
+    });
+    drawPaperCard(ctx, lx + 34, py + 98, pw - 68, 170, { bg: C.paper, border: C.ink, shadow: C.ink, shadowOff: 6 });
+    st.drawParagraph("“Thầy ơi, em làm y hệt giáo trình mà sao vẫn nghèo bền vững vậy ạ?”", lx + 62, py + 158, pw - 124, 42, {
+      size: 30,
+      weight: 800,
+      family: SANS,
+      color: C.ink,
+    });
+    drawStudent(ctx, lx + pw * 0.45, py + 510, 1.48, t);
+
+    // Right panel: Smug Guru blaming student
+    ctx.save();
+    const gScale = lt > 1.1 ? lerp(0.92, 1, clamp(guruEnter, 0, 1)) : 0.92;
+    ctx.globalAlpha = lt > 1.0 ? clamp((lt - 1.0) / 0.25, 0, 1) : 0.25;
+    ctx.translate(rx + pw * 0.5, py + ph * 0.5);
+    ctx.scale(gScale, gScale);
+    ctx.translate(-(rx + pw * 0.5), -(py + ph * 0.5));
+
+    drawPaperCard(ctx, rx, py, pw, ph, { bg: C.yellow, border: C.ink, shadow: C.red, shadowOff: 10 });
+    st.drawChip("THẦY (CHUẨN BỊ MỞ KHÓA MỚI)", rx + 28, py + 28, {
+      size: 20,
+      bg: C.ink,
+      border: C.ink,
+      color: C.yellow,
+      family: MONO,
+    });
+    drawPaperCard(ctx, rx + 34, py + 98, pw - 68, 185, { bg: C.white, border: C.ink, shadow: C.ink, shadowOff: 6 });
+    st.drawParagraph("“Tại em CHƯA ĐỦ KHÁT KHAO! Đóng thêm 49 triệu học lớp Nâng Cao đi!”", rx + 62, py + 156, pw - 124, 42, {
+      size: 30,
+      weight: 900,
+      family: SANS,
+      color: C.redDark,
+    });
+    drawGuru(ctx, rx + pw * 0.56, py + 520, 1.48, t, "point");
+    ctx.restore();
+
+    drawRubberStamp(st, "TẠI NĂNG LƯỢNG YẾU!", W * 0.5, py + ph - 96, -0.07, stampT, {
+      size: 46,
+      maxWidth: 720,
+      seed: 707,
+    });
+  } else {
+    // Portrait stacked comic showdown
+    const pw = safe.w - 24;
+    const ph = 640;
+    const lx = safe.left + 12;
+    const topY = safe.top + 30;
+    const botY = topY + ph + 38;
+
+    // Top panel: Student
+    drawPaperCard(ctx, lx, topY, pw, ph, { bg: "#262936", border: C.ink, shadow: "#000000", shadowOff: 9 });
+    st.drawChip("HỌC VIÊN (VÍ CÒN 12.000Đ)", lx + 28, topY + 26, {
+      size: 20,
+      bg: "#3B4254",
+      border: C.mutedLight,
+      color: C.white,
+      family: MONO,
+    });
+    drawPaperCard(ctx, lx + 34, topY + 94, pw - 68, 165, { bg: C.paper, border: C.ink, shadow: C.ink, shadowOff: 6 });
+    st.drawParagraph("“Thầy ơi, em làm y hệt mà sao vẫn nghèo bền vững vậy ạ?”", lx + 62, topY + 154, pw - 124, 42, {
+      size: 31,
+      weight: 800,
+      family: SANS,
+      color: C.ink,
+    });
+    drawStudent(ctx, W * 0.46, topY + 448, 1.38, t);
+
+    // Bottom panel: Guru
+    ctx.save();
+    ctx.globalAlpha = lt > 1.0 ? clamp((lt - 1.0) / 0.25, 0, 1) : 0.25;
+    drawPaperCard(ctx, lx, botY, pw, ph, { bg: C.yellow, border: C.ink, shadow: C.red, shadowOff: 9 });
+    st.drawChip("THẦY (CHUẨN BỊ MỞ KHÓA MỚI)", lx + 28, botY + 26, {
+      size: 20,
+      bg: C.ink,
+      border: C.ink,
+      color: C.yellow,
+      family: MONO,
+    });
+    drawPaperCard(ctx, lx + 34, botY + 94, pw - 68, 175, { bg: C.white, border: C.ink, shadow: C.ink, shadowOff: 6 });
+    st.drawParagraph("“Tại em CHƯA ĐỦ KHÁT KHAO! Đóng thêm 49 triệu học lớp Nâng Cao đi!”", lx + 62, botY + 150, pw - 124, 42, {
+      size: 31,
+      weight: 900,
+      family: SANS,
+      color: C.redDark,
+    });
+    drawGuru(ctx, W * 0.54, botY + 455, 1.35, t, "point");
+    ctx.restore();
+
+    drawRubberStamp(st, "TẠI NĂNG LƯỢNG YẾU!", W * 0.5, botY - 18, -0.06, stampT, {
+      size: 40,
+      maxWidth: pw - 80,
+      seed: 708,
+    });
+  }
+}
+
+// ---------- Act 6 (21.0 - 24.0s): Brutal Tabloid Verdict ----------
+
+function drawAct6Verdict(st, lt, t) {
+  const { ctx, W, safe, isPortrait } = st;
+  const pop = spring(lt, { stiffness: 390, damping: 23 });
+  const bannerEnter = spring(lt - 0.55, { stiffness: 420, damping: 22 });
+
+  // Editorial masthead tag
+  st.drawChip("KẾT LUẬN TỈNH TÁO · 100% THỰC TẾ", W * 0.5, safe.top + (isPortrait ? 55 : 44), {
+    align: "center",
+    size: isPortrait ? 22 : 21,
+    bg: C.yellow,
+    border: C.ink,
+    color: C.ink,
+    family: MONO,
+  });
+
+  // Giant verdict headline
+  const headY = safe.top + (isPortrait ? 225 : 196);
+  ctx.save();
+  ctx.translate(W * 0.5, headY);
+  ctx.scale(lerp(0.84, 1, clamp(pop, 0, 1.08)), lerp(0.84, 1, clamp(pop, 0, 1.08)));
+  st.drawText("BÍ KÍP GIÀU NHANH DUY NHẤT", 0, 0, {
+    size: isPortrait ? 60 : 82,
+    weight: 900,
+    family: SANS,
+    color: C.white,
+    align: "center",
+    baseline: "middle",
+    maxWidth: safe.w - 40,
+  });
+  ctx.restore();
+
+  // Slanted crimson punchline banner
+  const banY = safe.top + (isPortrait ? 450 : 378);
+  const banW = isPortrait ? safe.w - 28 : 1480;
+  const banH = isPortrait ? 220 : 162;
+  ctx.save();
+  ctx.translate(W * 0.5, banY);
+  ctx.rotate(-0.024);
+  const bScale = lt > 0.5 ? clamp(bannerEnter, 0, 1.06) : 0.01;
+  ctx.scale(bScale, bScale);
+  drawPaperCard(ctx, -banW * 0.5, -banH * 0.5, banW, banH, {
+    bg: C.red,
+    border: C.yellow,
+    shadow: "#000000",
+    shadowOff: 12,
+    borderW: 5,
+  });
+  if (lt > 0.52) {
+    if (isPortrait) {
+      st.drawText("LÀ BÁN KHÓA HỌC", 0, -34, {
+        size: 54,
+        weight: 900,
+        family: SANS,
+        color: C.yellow,
+        align: "center",
+        baseline: "middle",
+        maxWidth: banW - 60,
+      });
+      st.drawText("DẠY NGƯỜI KHÁC GIÀU NHANH.", 0, 42, {
+        size: 46,
+        weight: 900,
+        family: SANS,
+        color: C.white,
+        align: "center",
+        baseline: "middle",
+        maxWidth: banW - 60,
+      });
+    } else {
+      st.drawText("LÀ BÁN KHÓA HỌC DẠY NGƯỜI KHÁC GIÀU NHANH.", 0, 2, {
+        size: 52,
+        weight: 900,
+        family: SANS,
+        color: C.white,
+        align: "center",
+        baseline: "middle",
+        maxWidth: banW - 72,
+      });
+    }
+  }
+  ctx.restore();
+
+  // Bottom comedy vignette: Critic slow-clapping while Guru sprints off with money bag
+  const stageY = isPortrait ? safe.top + 1015 : safe.top + 668;
+  const criticX = isPortrait ? safe.left + 210 : safe.left + 320;
+  drawCritic(ctx, criticX, stageY, isPortrait ? 1.38 : 1.25, t, "clap");
+
+  const runDist = Easing.easeInCubic(clamp((lt - 0.4) / 2.4, 0, 1));
+  const guruX = lerp(W * 0.62, W + 180, runDist);
+  drawGuru(ctx, guruX, stageY + 6, isPortrait ? 1.32 : 1.22, t, "run");
+
+  // Sarcastic stamp near Critic
+  drawRubberStamp(
+    st,
+    "CHÚC MỪNG THẦY GIÀU!",
+    isPortrait ? W * 0.5 : W * 0.52,
+    isPortrait ? safe.top + 735 : safe.top + 665,
+    0.05,
+    lt - 1.1,
+    { size: isPortrait ? 36 : 42, maxWidth: isPortrait ? 720 : 620, seed: 808 }
+  );
+}
+
+// ---------- Main Deterministic Render Loop ----------
+
+stage.start((t, st) => {
+  const { index, localT } = resolveScene(t, SCENES);
+
+  // Compute deterministic camera slam shake around stamp moments
+  const stampMoments = [2.25, 6.6, 9.25, 10.55, 11.85, 19.55, 21.0, 22.1];
+  let shake = 0;
+  for (const sm of stampMoments) {
+    const dt = t - sm;
+    if (dt >= 0 && dt < 0.28) {
+      shake = Math.max(shake, Math.exp(-dt * 14) * 18);
+    }
+  }
+
+  // Subtle living editorial camera breathing (strictly bounded so text never clips!)
+  const camZoom = 1 + Math.sin(t * 0.85) * 0.008;
+  const camX = Math.sin(t * 0.55) * 4;
+  const camY = Math.cos(t * 0.45) * 3;
+
+  // Background stays full-bleed before camera transform
+  drawHalftoneBackdrop(st, t, index === 3);
+
+  st.useCamera({ zoom: camZoom, x: camX, y: camY, shake, t, seed: 913 }, () => {
+    if (index === 0) drawAct1Bait(st, localT, t);
+    else if (index === 1) drawAct2Funnel(st, localT, t);
+    else if (index === 2) drawAct3Flex(st, localT);
+    else if (index === 3) drawAct4Chart(st, localT, t);
+    else if (index === 4) drawAct5Blame(st, localT, t);
+    else drawAct6Verdict(st, localT, t);
+  });
+
+  // Crisp editorial shutter cuts between acts
+  drawCutTransition(st, t, CUTS, "shutter", {
+    window: 0.16,
+    color: C.yellow,
+    secondary: C.red,
+  });
+
+  // Broadcast Vietnamese captions (auto-balanced, zero overlap with stage content)
+  drawStyledCaptions(st, t, CAPTIONS, "swiss_brutal", {
+    bg: "rgba(18, 16, 21, 0.94)",
+    accent: C.red,
+    color: C.white,
+  });
+
+  // Subtle bottom chapter progress rail
+  st.drawChapterRail(t, st.meta.chapters, {
+    accent: C.yellow,
+    track: index === 3 ? "rgba(24,22,28,0.16)" : "rgba(255,255,255,0.14)",
+    textColor: index === 3 ? "rgba(24,22,28,0.58)" : "rgba(255,255,255,0.58)",
+    activeTextColor: index === 3 ? C.ink : C.yellow,
+  });
+});
+</script>
+</body>
+</html>

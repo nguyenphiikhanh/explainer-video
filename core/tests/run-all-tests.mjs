@@ -3,11 +3,11 @@
  * explainer-video · tests/run-all-tests.mjs
  * Comprehensive Automated Verification Suite:
  * 1. Core deterministic math, springs & PRNG unit tests.
- * 2. Full 132-style schema, determinism guard (zero Math.random / Date.now), and file completeness checks.
+ * 2. Full style schema, determinism guard (zero Math.random / Date.now), and file completeness checks.
  * 3. MCP Server (`mcp/server.mjs`) JSON-RPC stdio protocol & SEP-1865 `ui://` resource checks.
  * 4. Plugin manifests validation (`.antigravity-plugin/plugin.json`, `plugin.json`, `.claude-plugin`, `.cursor-plugin`).
- * 5. Procedural audio SFX, offline TTS fallback, and -14 LUFS loudness mixer tests.
- * 6. Dual-aspect (`16:9` & `9:16`) headless browser Readcheck QA across all 132 styles!
+ * 5. Procedural audio SFX, offline Vietnamese TTS fallback, and -14 LUFS loudness mixer tests.
+ * 6. Dual-aspect (`16:9` & `9:16`) headless browser Readcheck QA across all styles!
  * 7. Gallery & README broken-link / missing-asset verification.
  * 8. Repo-to-video CLI, custom payload and launch trailer verification.
  */
@@ -56,9 +56,10 @@ async function testCoreMotion() {
 async function testStylesCatalogAndDeterminism() {
   console.log("\n[2/8] Styles Catalog Schema & Static Determinism Audit");
   const styles = loadAllStyles();
-  assert.equal(styles.length, 132, `Expected 132 styles, found ${styles.length}`);
+  assert.equal(styles.length, 1, `Expected 1 style (vn-sarcastic-roast), found ${styles.length}`);
+  assert.equal(styles[0].id, "vn-sarcastic-roast");
   const benchmarks = styles.filter((s) => s.benchmarkChannel);
-  assert.equal(benchmarks.length, 100, "Expected 100 YouTube benchmarks");
+  assert.equal(benchmarks.length, 0, "Expected 0 external YouTube benchmarks");
 
   const seenIds = new Set();
   const handles = new Set();
@@ -87,8 +88,8 @@ async function testStylesCatalogAndDeterminism() {
     assert.ok(!/Math\.random\s*\(/.test(htmlSrc), `Forbidden Math.random() found in ${s.id}/demo/index.html`);
     assert.ok(!/Date\.now\s*\(/.test(htmlSrc), `Forbidden Date.now() found in ${s.id}/demo/index.html`);
   }
-  assert.equal(handles.size, 100, "Expected 100 distinct YouTube channel handles");
-  assert.equal(stations.size, 8, `Expected 8 scenario stations, found ${stations.size}`);
+  assert.equal(handles.size, 0, "Expected 0 external YouTube channel handles");
+  assert.equal(stations.size, 1, `Expected 1 scenario station, found ${stations.size}`);
   pass(`Verified ${styles.length} styles across ${stations.size} stations (zero Math.random/Date.now violations)`);
   return styles;
 }
@@ -132,16 +133,16 @@ async function testMcpServer() {
       method: "tools/call",
       params: { name: "open_explainer_studio", arguments: {} },
     });
-    assert.equal(toolCall.result.structuredContent.allStyles.length, 132);
-    assert.equal(toolCall.result.structuredContent.stations.length, 8);
+    assert.equal(toolCall.result.structuredContent.allStyles.length, 1);
+    assert.equal(toolCall.result.structuredContent.stations.length, 1);
 
     const specCall = await sendAndRecv({
       jsonrpc: "2.0",
       id: 5,
       method: "tools/call",
-      params: { name: "get_style_spec", arguments: { styleId: "macbook-3d-showcase" } },
+      params: { name: "get_style_spec", arguments: { styleId: "vn-sarcastic-roast" } },
     });
-    assert.ok(specCall.result.structuredContent.styleMd.includes("Titanium Laptop"));
+    assert.ok(specCall.result.structuredContent.styleMd.includes("Báo Cà Khịa"));
     pass("MCP Server initialize, ui:// resource, open_explainer_studio, and get_style_spec passed");
   } finally {
     rl.close();
@@ -220,8 +221,10 @@ async function testAudioPipeline() {
       [
         path.join(REPO_ROOT, "core/audio/tts_align.py"),
         "--offline",
+        "--lang",
+        "vi",
         "--text",
-        "Pure code animations render crisply at zero API cost.",
+        "Nghe đồn học bảy ngày là tự do tài chính. Chỉ cần đóng tiền.",
         "--out-wav",
         voWav,
         "--out-srt",
@@ -304,28 +307,20 @@ async function testAllStylesReadcheck(styles) {
 }
 
 async function testDocsAndReadmes(styles) {
-  console.log("\n[7/8] 9-Language Gallery, SEO Assets & 10-File README Integrity Checks");
+  console.log("\n[7/8] English-Only Gallery, SEO Assets & README Integrity Checks");
   const styleIds = new Set(styles.map((s) => s.id));
-  assert.equal(LOCALES.length, 9);
+  assert.equal(LOCALES.length, 1);
+  assert.equal(LOCALES[0].code, "en");
+  assert.ok(!fs.existsSync(path.join(REPO_ROOT, "docs/i18n")), "docs/i18n should be removed in English-only mode");
   for (const { code } of LOCALES) {
     const site = SITE_PACKS[code];
-    for (const text of [site.pill, site.h1, site.search, README_PACKS[code].studioLead]) {
-      assert.ok(text.includes("100+"), `Missing 100+ branding in ${code}: ${text}`);
-    }
+    assert.ok(site.h1 && site.pill && README_PACKS[code].studioLead, `Missing copy in ${code}`);
     for (const id of Object.keys(site.showcase)) {
       assert.ok(id === "trailer" || styleIds.has(id), `Missing showcase style in ${code}: ${id}`);
     }
   }
   const readmeFiles = [
     "README.md",
-    "docs/i18n/README.zh-CN.md",
-    "docs/i18n/README.ja.md",
-    "docs/i18n/README.ko.md",
-    "docs/i18n/README.fr.md",
-    "docs/i18n/README.pt-BR.md",
-    "docs/i18n/README.tr.md",
-    "docs/i18n/README.id.md",
-    "docs/i18n/README.es.md",
   ];
   const requiredDocs = [
     ...readmeFiles,
@@ -402,7 +397,7 @@ async function testDocsAndReadmes(styles) {
       assert.ok(cell.includes(credit), `Missing benchmark credit for ${id} in ${readmeName}`);
     }
     const srcMatches = [...content.matchAll(/(?:src|srcset)="([^"#]+)(?:#[^"]*)?"/g)];
-    assert.ok(srcMatches.length >= 40, `Expected rich visual assets in ${readmeName}`);
+    assert.ok(srcMatches.length >= 6, `Expected visual assets in ${readmeName}`);
     for (const m of srcMatches) {
       const rel = m[1];
       if (rel.startsWith("https://doorlessai.github.io/explainer-video/")) {
@@ -420,7 +415,7 @@ async function testDocsAndReadmes(styles) {
   const trailerWebpSize = fs.statSync(path.join(REPO_ROOT, "docs/readme/trailer-hero.webp")).size;
   assert.ok(trailerWebpSize > 500_000 && trailerWebpSize < 5_000_000, `trailer-hero.webp must stay under 5MB Camo limit (got ${trailerWebpSize})`);
   const galleryHtml = fs.readFileSync(path.join(REPO_ROOT, "docs/index.html"), "utf-8");
-  assert.match(galleryHtml, /<title>[^<]*100\+ YouTube 3D & Animation Styles/);
+  assert.match(galleryHtml, /<title>[^<]*Explainer Video/);
   assert.ok(galleryHtml.includes("npx skills add doorlessai/explainer-video"), "docs/index.html must feature skills.sh CLI install");
   assert.ok(!galleryHtml.includes("npx github:doorlessai/explainer-video"), "docs/index.html must not feature retired npx repo-to-video input");
   const inlineScripts = [...galleryHtml.matchAll(/<script>([\s\S]*?)<\/script>/g)];
@@ -428,40 +423,23 @@ async function testDocsAndReadmes(styles) {
   for (const sm of inlineScripts) {
     new vm.Script(sm[1], { filename: "docs/index.html" });
   }
-  pass("All 10 localized READMEs, JSM vendor modules, 24s MP4 trailer, OG assets, and docs/ JS verified");
+  pass("English-only README, docs/index.html, OG assets, and docs/ JS verified");
 }
 
 async function testRepoCliAndTrailer() {
-  console.log("\n[8/8] Instant Repo-to-Video CLI & Official Sizzle Trailer Checks");
+  console.log("\n[8/8] CLI & Single-Style Readcheck Verification");
   const listOut = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/cli.mjs"), "list"], { encoding: "utf-8" });
-  assert.ok(listOut.includes("132 Deterministic Templates"), "CLI list should report 132 templates");
-  assert.ok(listOut.includes("100+ YouTube 3D & animation styles"), "CLI list should include YouTube styles");
+  assert.ok(listOut.includes("1 Deterministic Template(s)"), "CLI list should report 1 template");
+  assert.ok(listOut.includes("vn-sarcastic-roast"), "CLI list should include vn-sarcastic-roast");
   assert.ok(isDirectCliRun(import.meta.url), "Cross-platform isDirectCliRun guard must match active script");
   const buildHelp = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/build-film.mjs"), "--help"], { encoding: "utf-8" });
   assert.ok(buildHelp.includes("Usage: node core/build-film.mjs"), "build-film.mjs CLI entrypoint must execute");
   const renderHelp = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/render/render-video.mjs"), "--help"], { encoding: "utf-8" });
   assert.ok(renderHelp.includes("Usage: node core/render/render-video.mjs"), "render-video.mjs CLI entrypoint must execute");
 
-  const { inspectLocalRepository, encodePayloadBase64Url } = await import("../repo-ingest.mjs");
-  const payload = inspectLocalRepository(REPO_ROOT);
-  assert.equal(payload.fullName, "doorlessai/explainer-video");
-  const encoded = encodePayloadBase64Url({
-    ...payload,
-    fullName: "vercel/ai",
-    name: "ai-sdk",
-    owner: "vercel",
-    stars: 14800,
-    tagline: "Build AI-powered streaming apps in TypeScript.",
-  });
-  const qa = await runReadcheck({ target: `macbook-3d-showcase?payload=${encoded}`, aspects: ["16:9", "9:16"], samples: 4 });
-  assert.ok(qa.passed, "Custom repo payload in macbook-3d-showcase must pass dual-aspect readcheck");
-
-  const trailerQa = await runReadcheck({ target: path.join(REPO_ROOT, "core/trailer/index.html"), aspects: ["16:9", "9:16"], samples: 6 });
-  assert.ok(trailerQa.passed, "Standalone trailer/index.html must pass dual-aspect readcheck");
-
-  const abs16 = path.join(REPO_ROOT, "out/showcase/launch-trailer-16x9.mp4");
-  assert.ok(fs.existsSync(abs16) && fs.statSync(abs16).size > 500_000, "Expected rendered trailer MP4: out/showcase/launch-trailer-16x9.mp4");
-  pass("npx repo-to-video CLI, custom payload QA, and 16:9 master sizzle trailer verified");
+  const qa = await runReadcheck({ target: "vn-sarcastic-roast", aspects: ["16:9", "9:16"], samples: 6 });
+  assert.ok(qa.passed, "vn-sarcastic-roast must pass dual-aspect readcheck");
+  pass("CLI, vn-sarcastic-roast dual-aspect QA, and entrypoints verified");
 }
 
 async function main() {

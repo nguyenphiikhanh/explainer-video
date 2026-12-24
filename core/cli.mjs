@@ -23,20 +23,13 @@ import { resolveRepoOrUrlPayload, encodePayloadBase64Url } from "./repo-ingest.m
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
 const STYLE_ALIASES = {
-  laptop: "macbook-3d-showcase",
-  "3d-laptop": "macbook-3d-showcase",
-  macbook: "macbook-3d-showcase",
-  skyline: "github-3d-skyline",
-  "3d-skyline": "github-3d-skyline",
-  github: "github-3d-skyline",
-  terminal: "cli-terminal-launch",
-  cli: "cli-terminal-launch",
+  satire: "vn-sarcastic-roast",
+  roast: "vn-sarcastic-roast",
+  vn: "vn-sarcastic-roast",
 };
 
 const LAUNCH_COMPATIBLE_STYLES = new Set([
-  "macbook-3d-showcase",
-  "github-3d-skyline",
-  "cli-terminal-launch",
+  "vn-sarcastic-roast",
 ]);
 
 function printHelp() {
@@ -60,7 +53,7 @@ function printHelp() {
     npx explainer-video trailer                         Render the 24s 128-BPM flagship sizzle trailer
 
   OPTIONS:
-    --style <id>       Launch template: macbook-3d-showcase | github-3d-skyline | cli-terminal-launch
+    --style <id>       Template: vn-sarcastic-roast (default)
     --aspect <ratio>   16:9 (default) | 9:16 | both
     --out <file.mp4>   Output MP4 file path (default: ./out/<name>-launch.mp4)
     --webp <file.webp> Optional looping animated WebP preview
@@ -86,8 +79,8 @@ function sanitizeSlug(str) {
 async function runList() {
   const styles = loadAllStyles();
   const groups = groupByStation(styles);
-  console.log(`\n  ◆ Explainer Video Catalog — ${styles.length} Deterministic Templates across ${groups.length} Categories`);
-  console.log("    100+ YouTube 3D & animation styles + developer 3D launches, CLI demos and Shorts\n");
+  console.log(`\n  ◆ Explainer Video Catalog — ${styles.length} Deterministic Template(s) across ${groups.length} Category`);
+  console.log("    Vietnamese Biting Satire & Roast in pure code (vi-VN TTS + 16:9 / 9:16)\n");
   for (const g of groups) {
     console.log(`  [${g.id.slice(0, 2)}] ${g.titleEn} (${g.styles.length})`);
     for (const s of g.styles) {
@@ -207,9 +200,9 @@ async function main() {
   }
 
   // Instant Repo / Directory / URL -> Personalized 3D Launch Video!
-  const rawStyle = getOpt(args, "--style", "macbook-3d-showcase");
+  const rawStyle = getOpt(args, "--style", "vn-sarcastic-roast");
   const chosenStyle = STYLE_ALIASES[rawStyle] || rawStyle;
-  const templateId = LAUNCH_COMPATIBLE_STYLES.has(chosenStyle) ? chosenStyle : "macbook-3d-showcase";
+  const templateId = LAUNCH_COMPATIBLE_STYLES.has(chosenStyle) ? chosenStyle : "vn-sarcastic-roast";
 
   const payload = await resolveRepoOrUrlPayload(sub);
   if (!payload) {

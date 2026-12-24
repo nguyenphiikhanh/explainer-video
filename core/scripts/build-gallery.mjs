@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * explainer-video · scripts/build-gallery.mjs
- * Builds the 9-Language Spacious Studio Gallery (`docs/index.html`) + SEO assets (`sitemap.xml`, `robots.txt`, `og-cover.png`).
+ * Builds the English-only Studio Gallery (`docs/index.html`) + SEO assets (`sitemap.xml`, `robots.txt`, `og-cover.png`).
  */
 
 import fs from "node:fs";
@@ -156,12 +156,12 @@ export function buildGallerySite() {
   const indexHtml = buildGalleryHtml(enrichedStyles.length);
   fs.writeFileSync(path.join(DOCS_DIR, "index.html"), indexHtml, "utf-8");
 
-  console.log(`Built 9-language studio gallery in docs/ (${enrichedStyles.length} styles, ${jsmFiles.length} JSM modules).`);
+  console.log(`Built English-only studio gallery in docs/ (${enrichedStyles.length} style(s), ${jsmFiles.length} JSM modules).`);
 }
 
 function buildGalleryHtml(styleCount) {
-  const title = "100+ YouTube 3D & Animation Styles in Pure Code | Explainer Video";
-  const description = "Replicate 100+ YouTube 3D & animation styles like Vox, Kurzgesagt, Fern, 3Blue1Brown, LEMMiNO and Branch Education. Create 3D launches in pure code at $0 API cost.";
+  const title = "Vietnamese Biting Satire & Roast in Pure Code | Explainer Video";
+  const description = "Create Vietnamese biting satire and roast videos (vn-sarcastic-roast) in pure Canvas code with Vietnamese neural TTS at $0 AI video cost.";
   const hreflangs = LOCALES.map((l) => {
     const url = l.code === "en" ? SITE_URL : `${SITE_URL}?lang=${l.code}`;
     return `  <link rel="alternate" hreflang="${l.htmlLang}" href="${url}" />`;
@@ -1385,28 +1385,12 @@ ${hreflangs}
     const PACKS = ${JSON.stringify(SITE_PACKS)};
 
     function resolveInitialLang() {
-      const raw = (new URLSearchParams(window.location.search).get("lang") || "").trim();
-      if (raw === "zh" || raw === "zh-CN" || raw === "cn") return "zh-CN";
-      if (raw === "pt" || raw === "pt-BR") return "pt-BR";
-      if (PACKS[raw]) return raw;
-      const nav = (navigator.language || "").toLowerCase();
-      if (nav.startsWith("zh")) return "zh-CN";
-      if (nav.startsWith("ja")) return "ja";
-      if (nav.startsWith("ko")) return "ko";
-      if (nav.startsWith("es")) return "es";
-      if (nav.startsWith("pt")) return "pt-BR";
-      if (nav.startsWith("fr")) return "fr";
-      if (nav.startsWith("tr")) return "tr";
-      if (nav.startsWith("id")) return "id";
       return "en";
     }
 
     const SHOWCASE_IDS = [
       "trailer",
-      "vox-halftone",
-      "kurzgesagt-cosmos",
-      "wealth-scale-skyscraper",
-      "macbook-3d-showcase",
+      "vn-sarcastic-roast",
     ];
 
     function encodePayloadParam(obj) {
@@ -1437,7 +1421,7 @@ ${hreflangs}
     function T() { return PACKS[state.lang] || PACKS.en; }
     function isZh() { return state.lang === "zh-CN"; }
 
-    // Populate language selector
+    // Populate language selector (hidden in English-only mode)
     const langSelect = document.getElementById("lang-select");
     LOCALES.forEach((l) => {
       const opt = document.createElement("option");
@@ -1446,6 +1430,7 @@ ${hreflangs}
       langSelect.appendChild(opt);
     });
     langSelect.value = state.lang;
+    if (LOCALES.length <= 1) langSelect.style.display = "none";
     langSelect.onchange = (e) => {
       state.lang = e.target.value;
       const url = new URL(window.location.href);
@@ -1457,17 +1442,7 @@ ${hreflangs}
     };
 
     function promptFor(s, aspect = "16:9") {
-      const map = {
-        "zh-CN": \`用 explainer-video 的 \${s.id}（\${s.titleZh}）风格做一支 \${aspect} 视频，主题：\${s.demoTitleZh}\`,
-        ja: \`explainer-video の \${s.id}（\${s.titleEn}）スタイルで \${aspect} 動画を作成：\${s.demoTitleEn}\`,
-        ko: \`explainer-video의 \${s.id} (\${s.titleEn}) 스타일로 \${aspect} 영상을 제작해 줘: \${s.demoTitleEn}\`,
-        fr: \`Avec explainer-video, crée une vidéo \${aspect} dans le style \${s.id} (\${s.titleEn}) sur : \${s.demoTitleEn}\`,
-        "pt-BR": \`Usando explainer-video, crie um vídeo \${aspect} no estilo \${s.id} (\${s.titleEn}) sobre: \${s.demoTitleEn}\`,
-        tr: \`explainer-video ile \${s.id} (\${s.titleEn}) stilinde \${aspect} bir video oluştur: \${s.demoTitleEn}\`,
-        id: \`Gunakan explainer-video untuk membuat video \${aspect} dengan gaya \${s.id} (\${s.titleEn}) tentang: \${s.demoTitleEn}\`,
-        es: \`Usando explainer-video, crea un video \${aspect} con el estilo \${s.id} (\${s.titleEn}) sobre: \${s.demoTitleEn}\`,
-      };
-      return map[state.lang] || \`Using explainer-video, create a \${aspect} video in the \${s.titleEn} (\${s.id}) style about: \${s.demoTitleEn}\`;
+      return \`Using explainer-video, create a \${aspect} Vietnamese satire video in the \${s.titleEn} (\${s.id}) style about: \${s.demoTitleEn}\`;
     }
 
     function syncHeroStage() {

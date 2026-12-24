@@ -1,9 +1,7 @@
 #!/usr/bin/env node
 /**
  * explainer-video · scripts/build-readmes.mjs
- * Generates the high-converting, SEO-optimized 9-language README suite:
- *   README.md, README.en.md, README.zh-CN.md, README.ja.md, README.ko.md,
- *   README.fr.md, README.pt-BR.md, README.tr.md, README.id.md, README.es.md
+ * Generates the English-only `README.md` from `core/scripts/i18n-packs.mjs` and `styles/`.
  */
 
 import fs from "node:fs";
@@ -25,6 +23,7 @@ function buildThemedPicture(darkUrl, lightUrl, alt) {
 }
 
 function buildLangBar(activeLocale) {
+  if (LOCALES.length <= 1) return "";
   const fromRoot = activeLocale === "en";
   return LOCALES.map((l) => {
     if (l.code === activeLocale) return `**${l.label}**`;
@@ -75,18 +74,7 @@ function buildStyleGrid(stylesList, locale, galleryUrl, repoRel = "") {
 }
 
 const README_TOP12_IDS = [
-  "desktop-stickman-studio",
-  "kurzgesagt-cosmos",
-  "teded-editorial-cutout",
-  "vox-halftone",
-  "llm-transformer-3d",
-  "geopolitics-chokepoint",
-  "lemmino-noir-dossier",
-  "fern-3d-crime-room",
-  "machine-cutaway-3d",
-  "3d-globe-network",
-  "branch-hardware-3d",
-  "wealth-scale-skyscraper",
+  "vn-sarcastic-roast",
 ];
 
 function buildLocaleReadme(locale, styles, stations) {
@@ -125,9 +113,7 @@ function buildLocaleReadme(locale, styles, stations) {
       .slice(0, 3)
       .map((s) => escapeHtml(s.benchmarkChannel.handle));
     if (handles.length === 0) {
-      handles.push(useZhAssets ? "3D MacBook" : "3D MacBook", useZhAssets ? "空间毛玻璃" : "Spatial Glass", useZhAssets ? "开源天际线" : "Commit Skyline");
-    } else if (st.id === "08-creative-brand") {
-      handles.push(useZhAssets ? "液态毛玻璃" : "Liquid Glass");
+      handles.push("VN Biting Satire", "Editorial Roast", "16:9 & 9:16");
     }
     const highlights = handles.join(" · ");
     const banner = st.styles.every((s) => s.hasCard)
@@ -151,14 +137,15 @@ function buildLocaleReadme(locale, styles, stations) {
 
   const badgesBar = `<p align="center">
   <a href="https://github.com/doorlessai/explainer-video/stargazers"><img src="https://img.shields.io/github/stars/doorlessai/explainer-video?style=flat-square&logo=github&color=18181b" alt="GitHub Stars" /></a>
-  <a href="#styles"><img src="https://img.shields.io/badge/YouTube_Styles-100%2B-ef4444?style=flat-square&logo=youtube&logoColor=white" alt="100+ YouTube Styles" /></a>
+  <a href="#styles"><img src="https://img.shields.io/badge/Style-vn--sarcastic--roast-ef4444?style=flat-square&logo=youtube&logoColor=white" alt="vn-sarcastic-roast" /></a>
   <a href="${repoRel}LICENSE"><img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="MIT License" /></a>
 </p>`;
 
+  const langBar = buildLangBar(locale);
+  const langBarBlock = langBar ? `\n${langBar}\n` : "";
+
   return `<div align="center">
-
-${buildLangBar(locale)}
-
+${langBarBlock}
 # Explainer Video
 
 **${pack.studioLead}**
@@ -288,9 +275,6 @@ export function buildReadmes() {
   }));
   const stations = groupByStation(styles);
 
-  const i18nDir = path.join(REPO_ROOT, "docs/i18n");
-  fs.mkdirSync(i18nDir, { recursive: true });
-
   const written = [];
   for (const loc of LOCALES) {
     const content = buildLocaleReadme(loc.code, styles, stations);
@@ -298,12 +282,14 @@ export function buildReadmes() {
       fs.writeFileSync(path.join(REPO_ROOT, "README.md"), content, "utf-8");
       written.unshift("README.md");
     } else {
+      const i18nDir = path.join(REPO_ROOT, "docs/i18n");
+      fs.mkdirSync(i18nDir, { recursive: true });
       const relPath = path.join("docs/i18n", `README.${loc.code}.md`);
       fs.writeFileSync(path.join(REPO_ROOT, relPath), content, "utf-8");
       written.push(relPath);
     }
   }
-  console.log(`Generated ${written.length} localized READMEs (${written.join(", ")}) for ${styles.length} styles.`);
+  console.log(`Generated ${written.length} README (${written.join(", ")}) for ${styles.length} style(s).`);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
