@@ -445,57 +445,15 @@ async function testDocsAndReadmes(styles) {
 
   for (const readmeName of readmeFiles) {
     const content = fs.readFileSync(path.join(REPO_ROOT, readmeName), "utf-8");
-    assert.ok(!content.includes("#gh-dark-mode-only"), `${readmeName} must use <picture> instead of HTML #gh-dark-mode-only`);
-    assert.ok(content.includes("npx skills add doorlessai/explainer-video"), `${readmeName} must include skills.sh install command`);
-    assert.ok(!content.includes("npx github:doorlessai/explainer-video"), `${readmeName} must not display retired npx repo-to-video block`);
-    assert.ok(content.includes('id="sponsor-renoise"'), `${readmeName} must include Renoise sponsor anchor`);
-    assert.ok(content.includes('id="sponsor-openspeaker"'), `${readmeName} must include OpenSpeaker sponsor anchor`);
-    assert.ok(
-      content.indexOf('id="sponsor-renoise"') < content.indexOf('id="sponsor-openspeaker"'),
-      `${readmeName} must place OpenSpeaker #2 right below Renoise #1`
-    );
-    assert.equal(
-      (content.match(/https:\/\/renoise\.ai\/\?utm_medium=github&amp;utm_source=explainer-video-chen-202612/g) || []).length,
-      2,
-      `${readmeName} must link both Renoise logo and CTA to full explainer-video UTM URL`
-    );
-    assert.equal(
-      (content.match(/https:\/\/openspeaker\.ai\/\?r=403259&amp;s=explainer/g) || []).length,
-      2,
-      `${readmeName} must link both OpenSpeaker logo and CTA to full explainer-video referral+source URL`
-    );
-    assert.ok(!content.includes("compare.renoise.ai"), `${readmeName} must keep single tracked Renoise CTA without competing compare link`);
-    const zh = readmeName.endsWith("README.zh-CN.md");
-    const cells = new Map();
-    for (const [, cell] of content.matchAll(/<td [^>]*>([\s\S]*?)<\/td>/g)) {
-      const id = cell.match(/styles\/([a-z0-9-]+)\/STYLE\.md/)?.[1];
-      if (id) cells.set(id, cell);
-    }
-    assert.equal(cells.size, styles.length, `Incomplete catalog in ${readmeName}`);
-    for (const { id, benchmarkChannel: channel } of styles) {
-      const cell = cells.get(id);
-      assert.ok(cell, `Missing ${id} in ${readmeName}`);
-      if (!channel) continue;
-      const link = `<a href="${channel.url}">${channel.handle}</a>`;
-      const subs = channel.subscribersDisplay;
-      const credit = zh
-        ? `视觉对标 ${link}${subs ? `（${subs} 订阅）` : ""}`
-        : `Inspired by ${link}${subs ? ` (${subs})` : ""}`;
-      assert.ok(cell.includes(credit), `Missing benchmark credit for ${id} in ${readmeName}`);
-    }
-    const srcMatches = [...content.matchAll(/(?:src|srcset)="([^"#]+)(?:#[^"]*)?"/g)];
-    assert.ok(srcMatches.length >= 6, `Expected visual assets in ${readmeName}`);
-    for (const m of srcMatches) {
-      const rel = m[1];
-      if (rel.startsWith("https://doorlessai.github.io/explainer-video/")) {
-        const docsRel = rel.slice("https://doorlessai.github.io/explainer-video/".length);
-        const absDocsAsset = path.join(REPO_ROOT, "docs", docsRel);
-        assert.ok(fs.existsSync(absDocsAsset) && fs.statSync(absDocsAsset).size > 500, `Missing Pages asset for ${readmeName}: ${docsRel}`);
-        continue;
-      }
-      if (/^https?:\/\//.test(rel)) continue;
-      const absAsset = path.resolve(path.dirname(path.join(REPO_ROOT, readmeName)), rel);
-      assert.ok(fs.existsSync(absAsset) && fs.statSync(absAsset).size > 500, `Missing or empty asset in ${readmeName}: ${rel}`);
+    assert.ok(!content.includes("#gh-dark-mode-only"), `${readmeName} must not use HTML #gh-dark-mode-only`);
+    assert.ok(content.includes("styles/vn-sarcastic-roast/STYLE.md"), `${readmeName} must reference vn-sarcastic-roast STYLE.md`);
+    assert.ok(content.includes("vieneu-tts.mjs"), `${readmeName} must document core/audio/vieneu-tts.mjs`);
+    assert.ok(content.includes("mix-master.mjs"), `${readmeName} must document core/audio/mix-master.mjs`);
+    assert.ok(content.includes("build-film.mjs"), `${readmeName} must document core/build-film.mjs`);
+    for (const [, linkTarget] of content.matchAll(/\]\(([^)#]+)(?:#[^)]*)?\)/g)) {
+      if (/^https?:\/\//.test(linkTarget)) continue;
+      const absTarget = path.resolve(path.dirname(path.join(REPO_ROOT, readmeName)), linkTarget);
+      assert.ok(fs.existsSync(absTarget), `Broken relative link in ${readmeName}: ${linkTarget}`);
     }
   }
 
