@@ -3,7 +3,7 @@
  * explainer-video · core/audio/openspeaker-tts.mjs
  * Exclusive Studio TTS & Multi-Speaker Dialogue Partner Adapter (OpenSpeaker v3).
  * Outputs 48kHz stereo WAV + aligned captions.srt + captions.json ({ engine, voice, duration, cues, words })
- * directly compatible with core/audio/mix_master.py and core/build-film.mjs.
+ * directly compatible with core/audio/mix-master.mjs and core/build-film.mjs.
  */
 import fs from "node:fs";
 import path from "node:path";

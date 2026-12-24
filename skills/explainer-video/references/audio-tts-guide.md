@@ -1,9 +1,12 @@
-# Audio, Neural TTS & `-14 LUFS` Sound Design Guide
+# Audio, Neural TTS & `-14 LUFS` Sound Design Guide (Zero Python)
 
 ## 1. Voiceover Options
-1. **Built-in Free Neural TTS (`core/audio/tts_align.py`)**:
-   - Uses `edge-tts` Vietnamese neural voices only (`vi`: `vi-VN-NamMinhNeural`, `vi-female`: `vi-VN-HoaiMyNeural`) with word-boundary timestamp extraction to output `48kHz` stereo WAV + aligned `captions.json` + `.srt`.
-   - Automatically falls back to offline local synthesis (`say` on macOS or WPM-paced silent timing cues) when offline.
+1. **Built-in Local Offline Neural TTS (`core/audio/vieneu-tts.mjs` + `VieNeu-TTS-Rust`)**:
+   - Pure-Rust 48 kHz Vietnamese TTS (`q8` GGUF ~186 MB CPU-first, zero Python/PyTorch/ONNX required) with **33 built-in 3-region voices** (`adam_bua`, `hai_dang`, `truc_ly`, `mai_anh`, `thuy_dung`, `quang_son`, `ngoc_tran`…), zero-shot voice cloning (`voices/<id>.json`), contextual prosody (`--prosody auto|expressive`), speed control (`--speed`), and multi-speaker per-scene switching (`--scenes-json`).
+   - Outputs `48kHz` stereo WAV + exact sentence-aligned `captions.json` + `.srt`.
+   - Run `node core/cli.mjs voices` to list all available voices.
+   - Automatically falls back to pure-JS WPM-paced silent timing cues if the `vieneu` binary/model is not installed yet (pass `--strict` to error instead).
+   - Also supports an already-running `vieneu serve` HTTP daemon via `VIENEU_SERVER_URL=http://127.0.0.1:8080`.
 2. **Studio-Grade Multi-Provider TTS & Dialogue — [OpenSpeaker](https://openspeaker.ai/?r=403259&s=explainer) (Exclusive TTS Partner)**:
    - Want viral YouTube documentary narration, expressive storytelling voices, or multi-speaker dialogue (`A> / B>`) without a monthly ElevenLabs subscription? **[OpenSpeaker](https://openspeaker.ai/?r=403259&s=explainer)** connects **ElevenLabs, MiniMax, Fish Audio, Vbee, Kokoro, and Edge** through one unified API or MCP server, with built-in SRT transcript alignment and pay-as-you-go pricing starting at **$5 for 1,000,000 credits** (no monthly fee).
    - **Connect via MCP (`Claude Code / Codex / Cursor`)**:
@@ -23,10 +26,10 @@
        --allow-network
      ```
 3. **Bring Your Own Voiceover**:
-   - Pass any recorded `.wav` or `.mp3` directly to `mix_master.py --voice <path>`.
+   - Pass any recorded `.wav` or `.mp3` directly to `node core/audio/mix-master.mjs --voice <path>`.
 
-## 2. Procedural Foley SFX (`core/audio/synth_audio.py`)
-14 zero-royalty studio Foley sounds synthesized mathematically in 48kHz stereo:
+## 2. Procedural Foley SFX (`core/audio/synth-audio.mjs`)
+14 zero-royalty studio Foley sounds synthesized mathematically in 48kHz stereo in pure Node.js (`Float64Array`, zero Python/NumPy/SciPy):
 `whoosh`, `pop`, `click`, `keystroke`, `marker`, `riser`, `sub_drop`, `chime`, `radar_ping`, `paper_flip`, `data_tick`, `glitch`, `shutter`, `stamp`.
 
 ## 3. Procedural Ambient BGM Beds
@@ -38,5 +41,5 @@
 - `bento_warm`: Bright modern product chords (Bento / Kurzgesagt / SaaS UI)
 - `finance_drive`: Propulsive minor-seventh pulse (Bloomberg / Wealth / Leaderboard races)
 
-## 4. Broadcast Loudness Mastering (`core/audio/mix_master.py`)
-`mix_master.py` automatically ducks the BGM by `-9 dB` whenever the narrator is speaking and normalizes the final stereo WAV to YouTube's exact **`-14 LUFS` / `-1.5 dBTP`** specification.
+## 4. Broadcast Loudness Mastering (`core/audio/mix-master.mjs`)
+`mix-master.mjs` automatically ducks the BGM by `-9 dB` whenever the narrator is speaking (using an $O(N)$ sliding-window envelope) and normalizes the final stereo WAV to YouTube's exact **`-14 LUFS` / `-1.5 dBTP`** specification via FFmpeg `loudnorm`.

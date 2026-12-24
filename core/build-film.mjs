@@ -1,22 +1,23 @@
 #!/usr/bin/env node
 /**
  * explainer-video · core/build-film.mjs
- * One-Command End-to-End Film Pipeline:
+ * One-Command End-to-End Film Pipeline (Zero Python):
  * 1. Runs dual-aspect (or target-aspect) Readcheck QA on the HTML scene.
- * 2. Extracts window.EXPLAINER_META (duration, narration, events, bgm).
- * 3. Generates neural TTS + word-aligned .srt captions (if narration is defined & --with-voice is set)
- *    and mixes procedural Foley SFX + sidechain-ducked BGM to -14 LUFS WAV.
+ * 2. Extracts window.EXPLAINER_META (duration, narration, captions, events, bgm, voice).
+ * 3. Generates Vietnamese neural TTS via VieNeu-TTS-Rust + aligned .srt captions
+ *    and mixes procedural Foley SFX + sidechain-ducked BGM to -14 LUFS WAV in pure Node.js.
  * 4. Renders deterministic H.264 MP4 + optional animated WebP + static poster.
  */
 
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { execFileSync } from "node:child_process";
-import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from "./render/server.mjs";
+import { startStaticServer, REPO_ROOT, isDirectCliRun } from "./render/server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl } from "./render/browser.mjs";
 import { runReadcheck } from "./render/readcheck.mjs";
 import { renderExplainer } from "./render/render-video.mjs";
+import { generateVoiceover } from "./audio/vieneu-tts.mjs";
+import { buildMasterMix } from "./audio/mix-master.mjs";
 
 export async function buildCompleteFilm({
   target,
@@ -26,6 +27,14 @@ export async function buildCompleteFilm({
   outWebp = null,
   outPoster = null,
   withVoice = true,
+  voice = null,
+  ttsModel = process.env.VIENEU_MODEL || "q8",
+  speed = null,
+  prosody = "auto",
+  emotion = null,
+  emotionStrength = null,
+  offlineTts = false,
+  gpu = false,
   bgmOverride = null,
   skipQa = false,
 } = {}) {
@@ -62,51 +71,54 @@ export async function buildCompleteFilm({
 
     const tmpWork = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-film-"));
     let mixWav = null;
+    let voiceInfo = null;
     try {
       let voiceWav = null;
-      if (withVoice && meta.narration) {
+      const hasVoiceSource =
+        Boolean(meta.narration) ||
+        (Array.isArray(meta.voiceScenes) && meta.voiceScenes.length > 0);
+
+      if (withVoice && hasVoiceSource) {
         voiceWav = path.join(tmpWork, "voice.wav");
         const outSrt = outMp4 ? outMp4.replace(/\.mp4$/i, ".srt") : path.join(tmpWork, "captions.srt");
-        const pyBin = resolvePythonBin();
-        execFileSync(
-          pyBin,
-          [
-            path.join(REPO_ROOT, "core/audio/tts_align.py"),
-            "--text",
-            meta.narration,
-            "--lang",
-            meta.lang || "vi",
-            "--out-wav",
-            voiceWav,
-            "--out-srt",
-            outSrt,
-          ],
-          { stdio: "pipe" }
-        );
+        const sceneUnits =
+          Array.isArray(meta.voiceScenes) && meta.voiceScenes.length > 0
+            ? meta.voiceScenes
+            : Array.isArray(meta.captions) &&
+                meta.captions.length > 0 &&
+                meta.captions.map((c) => c.text).join(" ").trim() === String(meta.narration || "").trim()
+              ? meta.captions
+              : null;
+
+        voiceInfo = await generateVoiceover({
+          text: meta.narration || "",
+          scenes: sceneUnits,
+          lang: meta.lang || "vi",
+          voice: voice || meta.voice || null,
+          model: ttsModel || meta.ttsModel || "q8",
+          speed: speed ?? meta.speed ?? null,
+          prosody: prosody || meta.prosody || "auto",
+          emotion: emotion || meta.emotion || null,
+          emotionStrength: emotionStrength ?? meta.emotionStrength ?? null,
+          gpu,
+          forceOffline: offlineTts,
+          outWav: voiceWav,
+          outSrt,
+        });
       }
 
       if (outMp4) {
         mixWav = path.join(tmpWork, "mix.wav");
-        const eventsPath = path.join(tmpWork, "events.json");
-        fs.writeFileSync(eventsPath, JSON.stringify(meta.events || []));
-        const mixArgs = [
-          path.join(REPO_ROOT, "core/audio/mix_master.py"),
-          "--duration",
-          String(meta.duration),
-          "--bgm",
-          bgmOverride || meta.bgm || "editorial_pulse",
-          "--events-json",
-          eventsPath,
-          "--out",
-          mixWav,
-        ];
-        if (voiceWav && fs.existsSync(voiceWav)) {
-          mixArgs.push("--voice", voiceWav);
-        }
-        execFileSync(resolvePythonBin(), mixArgs, { stdio: "pipe" });
+        buildMasterMix({
+          duration: Number(meta.duration),
+          bgmStyle: bgmOverride || meta.bgm || "editorial_pulse",
+          events: meta.events || [],
+          voicePath: voiceWav && fs.existsSync(voiceWav) ? voiceWav : null,
+          outWav: mixWav,
+        });
       }
 
-      const res = await renderExplainer({
+      await renderExplainer({
         target,
         aspect,
         fps,
@@ -118,7 +130,16 @@ export async function buildCompleteFilm({
         browserInstance: browser,
       });
 
-      return { ok: true, id: meta.id, duration: meta.duration, aspect, outMp4, outWebp, outPoster };
+      return {
+        ok: true,
+        id: meta.id,
+        duration: meta.duration,
+        aspect,
+        outMp4,
+        outWebp,
+        outPoster,
+        ...(voiceInfo ? { ttsEngine: voiceInfo.engine, voice: voiceInfo.voice } : {}),
+      };
     } finally {
       fs.rmSync(tmpWork, { recursive: true, force: true });
     }
@@ -130,12 +151,27 @@ export async function buildCompleteFilm({
 if (isDirectCliRun(import.meta.url)) {
   const args = process.argv.slice(2);
   if (!args.length || args.includes("--help")) {
-    console.log(`Usage: node core/build-film.mjs <style-or-html> --out <film.mp4> [--aspect 16:9|9:16] [--fps 30] [--no-voice] [--webp <preview.webp>] [--poster <poster.webp>]`);
+    console.log(`Usage: node core/build-film.mjs <style-or-html> --out <film.mp4> [options]
+Options:
+  --aspect <16:9|9:16>      Target aspect ratio (default: 16:9)
+  --fps <number>            Frame rate (default: 30)
+  --no-voice                Skip TTS voiceover synthesis
+  --voice <name|slug|id>    VieNeu voice (e.g. adam_bua, hai_dang, truc_ly, thuy_dung, or cloned ID)
+  --tts-model <q8|base|nano> VieNeu model variant (default: q8)
+  --speed <0.5..2.0>        Speech rate preserving pitch
+  --prosody <auto|expressive|off> Contextual prosody mode (default: auto)
+  --emotion <name>          Optional emotion preset (vui, buon, gian, ke_chuyen, kinh_di...)
+  --offline-tts             Force offline silent timing track
+  --gpu                     Enable Metal/CUDA for VieNeu-TTS
+  --bgm <style|none>        Override procedural BGM bed
+  --skip-qa                 Skip Readcheck QA gate
+  --webp <preview.webp>     Optional animated WebP preview
+  --poster <poster.webp>    Optional static WebP poster`);
     process.exit(0);
   }
   const getOpt = (f, d = null) => {
     const i = args.indexOf(f);
-    return i >= 0 && i + 1 < args.length ? args[i + 1] : d;
+    return i >= 0 && i + 1 < args.length && !args[i + 1].startsWith("--") ? args[i + 1] : d;
   };
   buildCompleteFilm({
     target: args[0],
@@ -145,6 +181,13 @@ if (isDirectCliRun(import.meta.url)) {
     outWebp: getOpt("--webp"),
     outPoster: getOpt("--poster"),
     withVoice: !args.includes("--no-voice"),
+    voice: getOpt("--voice"),
+    ttsModel: getOpt("--tts-model", process.env.VIENEU_MODEL || "q8"),
+    speed: getOpt("--speed") !== null ? Number(getOpt("--speed")) : null,
+    prosody: getOpt("--prosody", "auto"),
+    emotion: getOpt("--emotion"),
+    offlineTts: args.includes("--offline-tts"),
+    gpu: args.includes("--gpu"),
     bgmOverride: getOpt("--bgm"),
     skipQa: args.includes("--skip-qa"),
   })

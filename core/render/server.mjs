@@ -7,7 +7,6 @@
 import http from "node:http";
 import fs from "node:fs";
 import path from "node:path";
-import { spawnSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -24,32 +23,6 @@ export function isDirectCliRun(importMetaUrl) {
       ? selfAbs.toLowerCase() === argAbs.toLowerCase()
       : selfAbs === argAbs;
   }
-}
-
-let cachedPythonAll = null;
-let cachedPythonImaging = null;
-
-export function resolvePythonBin({ imaging = false } = {}) {
-  const envBin = process.env.EXPLAINER_PYTHON || process.env.PYTHON;
-  if (envBin) return envBin;
-  if (imaging && cachedPythonImaging) return cachedPythonImaging;
-  if (!imaging && cachedPythonAll) return cachedPythonAll;
-
-  const candidates =
-    process.platform === "win32" ? ["python", "python3", "py"] : ["python3", "python"];
-
-  for (const bin of candidates) {
-    const check = imaging
-      ? "import sys, numpy, PIL; assert sys.version_info[0] >= 3"
-      : "import sys; assert sys.version_info[0] >= 3";
-    const res = spawnSync(bin, ["-c", check], { stdio: "ignore", windowsHide: true });
-    if (res.status === 0) {
-      if (imaging) cachedPythonImaging = bin;
-      else cachedPythonAll = bin;
-      return bin;
-    }
-  }
-  return imaging ? resolvePythonBin({ imaging: false }) : (process.platform === "win32" ? "python" : "python3");
 }
 
 const MIME_TYPES = {

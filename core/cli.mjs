@@ -19,6 +19,7 @@ import { fileURLToPath } from "node:url";
 import { REPO_ROOT, startStaticServer } from "./render/server.mjs";
 import { loadAllStyles, groupByStation } from "./scripts/build-catalog.mjs";
 import { resolveRepoOrUrlPayload, encodePayloadBase64Url } from "./repo-ingest.mjs";
+import { listVieNeuVoices } from "./audio/vieneu-tts.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 
@@ -48,6 +49,7 @@ function printHelp() {
 
   STUDIO & ENGINE COMMANDS:
     npx explainer-video list                            List all ${styles.length} deterministic templates (${groupByStation(styles).length} categories)
+    npx explainer-video voices [--region Nam]           List all 33 built-in VieNeu Vietnamese voices & saved clones
     npx explainer-video render <style-id> --out a.mp4   Render any of the ${styles.length} templates or custom HTML
     npx explainer-video studio [--port 4173]            Launch local interactive gallery & live stage
     npx explainer-video trailer                         Render the 24s 128-BPM flagship sizzle trailer
@@ -59,14 +61,19 @@ function printHelp() {
     --webp <file.webp> Optional looping animated WebP preview
     --fps <number>     Frame rate (default: 30)
     --duration <sec>   Override clip duration in seconds
-    --voice            Synthesize neural TTS narration + .srt captions
+    --voice [name]     Synthesize VieNeu-TTS voiceover + .srt (optional voice slug e.g. adam_bua, truc_ly)
+    --tts-model <id>   VieNeu model variant: q8 (default) | base | nano
+    --speed <0.5..2>   Pitch-preserving speech speed
+    --prosody <mode>   auto (default) | expressive | off
+    --emotion <name>   Optional emotion preset (vui, buon, gian, ke_chuyen, kinh_di...)
+    --offline-tts      Use silent WPM timing fallback without VieNeu binary
     --silent           Skip -14 LUFS BGM & Foley audio mastering
 `);
 }
 
 function getOpt(args, flag, def = null) {
   const idx = args.indexOf(flag);
-  return idx >= 0 && idx + 1 < args.length ? args[idx + 1] : def;
+  return idx >= 0 && idx + 1 < args.length && !args[idx + 1].startsWith("--") ? args[idx + 1] : def;
 }
 
 function sanitizeSlug(str) {
@@ -103,7 +110,10 @@ async function runStudio(args) {
   console.log(`\n  ◆ Explainer Video Studio live at: ${srv.baseUrl}/docs/index.html\n  Press Ctrl+C to stop.\n`);
 }
 
-async function renderTargetWithOptions(targetSpec, { aspect, fps, duration, outMp4, outWebp, withVoice, silent }) {
+async function renderTargetWithOptions(
+  targetSpec,
+  { aspect, fps, duration, outMp4, outWebp, withVoice, voice, ttsModel, speed, prosody, emotion, offlineTts, silent }
+) {
   if (!silent && !duration) {
     const { buildCompleteFilm } = await import("./build-film.mjs");
     return buildCompleteFilm({
@@ -113,6 +123,12 @@ async function renderTargetWithOptions(targetSpec, { aspect, fps, duration, outM
       outMp4,
       outWebp,
       withVoice,
+      voice,
+      ttsModel,
+      speed,
+      prosody,
+      emotion,
+      offlineTts,
       skipQa: false,
     });
   }
@@ -141,6 +157,26 @@ async function main() {
     return;
   }
 
+  if (sub === "voices") {
+    const rest = args.slice(1);
+    const info = listVieNeuVoices({
+      region: getOpt(rest, "--region"),
+      gender: getOpt(rest, "--gender"),
+      style: getOpt(rest, "--style"),
+    });
+    if (rest.includes("--json")) {
+      console.log(JSON.stringify(info, null, 2));
+    } else {
+      console.log(`\n  ◆ VieNeu-TTS Voice Library — ${info.total} voice(s) (${info.presets} presets, ${info.cloned} cloned)\n`);
+      for (const v of info.voices) {
+        const star = v.featured ? "★" : " ";
+        console.log(`  ${star} ${v.id.padEnd(18)} ${v.name.padEnd(18)} [${v.region || "-"} · ${v.gender || "-"} · ${v.style || "-"}]`);
+      }
+      console.log("");
+    }
+    return;
+  }
+
   if (sub === "studio" || sub === "serve" || sub === "preview") {
     await runStudio(args.slice(1));
     return;
@@ -159,7 +195,15 @@ async function main() {
   const outArg = getOpt(args, "--out", null);
   const webpArg = getOpt(args, "--webp", null);
   const withVoice = args.includes("--voice") || args.includes("--with-voice");
+  const voice = getOpt(args, "--voice") || getOpt(args, "--with-voice") || null;
+  const ttsModel = getOpt(args, "--tts-model", process.env.VIENEU_MODEL || "q8");
+  const speedOpt = getOpt(args, "--speed");
+  const speed = speedOpt !== null ? Number(speedOpt) : null;
+  const prosody = getOpt(args, "--prosody", "auto");
+  const emotion = getOpt(args, "--emotion");
+  const offlineTts = args.includes("--offline-tts");
   const silent = args.includes("--silent") || args.includes("--no-audio");
+  const renderOpts = { fps, duration, outWebp: webpArg, withVoice, voice, ttsModel, speed, prosody, emotion, offlineTts, silent };
 
   // Explicit `render <style-or-html>` subcommand
   if (sub === "render") {
@@ -176,7 +220,7 @@ async function main() {
           ? outArg.replace(/\.mp4$/i, `-${suf}.mp4`)
           : outArg || path.resolve(process.cwd(), "out", `${sanitizeSlug(target)}-${suf}.mp4`);
       console.log(`  ◆ Rendering ${target} (${asp}) -> ${outMp4}`);
-      await renderTargetWithOptions(target, { aspect: asp, fps, duration, outMp4, outWebp: webpArg, withVoice, silent });
+      await renderTargetWithOptions(target, { ...renderOpts, aspect: asp, outMp4 });
       console.log(`  ✓ Saved ${outMp4}`);
     }
     return;
@@ -193,7 +237,7 @@ async function main() {
           ? outArg.replace(/\.mp4$/i, `-${suf}.mp4`)
           : outArg || path.resolve(process.cwd(), "out", `${sub}-${suf}.mp4`);
       console.log(`  ◆ Rendering template ${sub} (${asp}) -> ${outMp4}`);
-      await renderTargetWithOptions(sub, { aspect: asp, fps, duration, outMp4, outWebp: webpArg, withVoice, silent });
+      await renderTargetWithOptions(sub, { ...renderOpts, aspect: asp, outMp4 });
       console.log(`  ✓ Saved ${outMp4}`);
     }
     return;
@@ -230,13 +274,9 @@ async function main() {
 
     console.log(`    Rendering   ${asp} -> ${outMp4} ...`);
     await renderTargetWithOptions(targetWithPayload, {
+      ...renderOpts,
       aspect: asp,
-      fps,
-      duration,
       outMp4,
-      outWebp: webpArg,
-      withVoice,
-      silent,
     });
     console.log(`  ✓ Ship-ready MP4 saved: ${outMp4}\n`);
   }

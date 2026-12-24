@@ -49,7 +49,6 @@
     "test": "node --test core/tests/repo-ingest.test.mjs && node core/tests/run-all-tests.mjs"
   },
   "dependencies": {
-    "playwright-core": "^1.50.0",
-    "three": "^0.170.0"
+    "playwright-core": "^1.50.0"
   }
 }

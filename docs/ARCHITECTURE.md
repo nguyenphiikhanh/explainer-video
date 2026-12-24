@@ -14,10 +14,10 @@ Script / Topic / Audio
    │       ├─ Frame boundary check & pairwise text collision IoU
    │       └─ Pixel luminance & frame-to-frame motion delta verification
    │
-   ├──► 3. Audio & Speech Pipeline (`core/audio/`)
-   │       ├─ `tts_align.py`: Neural `edge-tts` + word boundaries (`.srt` + `captions.json`) + offline fallback
-   │       ├─ `synth_audio.py`: 14 procedural Foley SFX + 6 ambient BGM beds (48kHz stereo NumPy/SciPy)
-   │       └─ `mix_master.py`: Sidechain voice ducking (-9 dB) + FFmpeg EBU R128 (`-14 LUFS`)
+   ├──► 3. Audio & Speech Pipeline (`core/audio/`, 100% Zero-Python)
+   │       ├─ `vieneu-tts.mjs`: Pure-Rust `VieNeu-TTS-Rust` (`vieneu worker`, 48kHz, 33 voices + clones) + exact cue alignment (`.srt` + `captions.json`)
+   │       ├─ `synth-audio.mjs`: 14 procedural Foley SFX + 6 ambient BGM beds (48kHz stereo pure-Node.js `Float64Array` DSP)
+   │       └─ `mix-master.mjs`: O(N) sidechain voice ducking (-9 dB) + FFmpeg EBU R128 (`-14 LUFS`)
    │
    └──► 4. Deterministic Frame Capture (`core/render/render-video.mjs`)
            └─ Headless Chrome (`playwright-core`) `seekTo(i / fps)` ──► FFmpeg H.264 MP4 + Animated WebP + Poster

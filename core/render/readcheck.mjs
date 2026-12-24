@@ -7,11 +7,7 @@
  * 3. Verifies frame motion variance (catches blank/black renders and frozen slideshows).
  */
 
-import { execFileSync } from "node:child_process";
-import fs from "node:fs";
-import os from "node:os";
-import path from "node:path";
-import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from "./server.mjs";
+import { startStaticServer, REPO_ROOT, isDirectCliRun } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl } from "./browser.mjs";
 
 function overlapMetrics(a, b) {
@@ -68,8 +64,7 @@ export async function runReadcheck({
         issues.push(...pageErrors.map((m) => `JS pageerror: ${m}`));
       }
 
-      const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), "readcheck-"));
-      const shotPaths = [];
+      const shotBase64 = [];
 
       for (let i = 0; i < samples; i++) {
         const t = Number((((i + 0.45) / samples) * dur).toFixed(2));
@@ -101,15 +96,13 @@ export async function runReadcheck({
         }
 
         if (i === 1 || i === Math.floor(samples / 2) || i === samples - 1) {
-          const p = path.join(tmpDir, `s_${i}.jpg`);
-          fs.writeFileSync(p, await page.screenshot({ type: "jpeg", quality: 75 }));
-          shotPaths.push(p);
+          const jpgBuf = await page.screenshot({ type: "jpeg", quality: 75 });
+          shotBase64.push(jpgBuf.toString("base64"));
         }
       }
 
-      // Check image variance & motion delta via Python + Pillow/NumPy
-      const visualStats = checkImageMotionAndContrast(shotPaths);
-      fs.rmSync(tmpDir, { recursive: true, force: true });
+      // Check image luminance variance & motion delta directly in headless Chromium (zero Python/NumPy/Pillow)
+      const visualStats = await checkImageMotionAndContrast(page, shotBase64);
 
       if (visualStats.minStd < 4.5) {
         issues.push(`[${aspect}] Blank or near-uniform frame detected (pixel std=${visualStats.minStd.toFixed(2)})`);
@@ -139,20 +132,59 @@ export async function runReadcheck({
   }
 }
 
-function checkImageMotionAndContrast(paths) {
-  const py = `
-import json, sys
-import numpy as np
-from PIL import Image
+async function checkImageMotionAndContrast(page, shotsBase64) {
+  return page.evaluate(async (encodedFrames) => {
+    const lumaArrays = [];
+    const canvas = document.createElement("canvas");
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
 
-paths = sys.argv[1:]
-arrs = [np.asarray(Image.open(p).convert("L"), dtype=np.float32) for p in paths]
-stds = [float(a.std()) for a in arrs]
-diffs = [float(np.abs(arrs[i+1] - arrs[i]).mean()) for i in range(len(arrs)-1)] if len(arrs) > 1 else [10.0]
-print(json.dumps({"minStd": min(stds) if stds else 0.0, "maxDiff": max(diffs) if diffs else 0.0}))
-`;
-  const out = execFileSync(resolvePythonBin({ imaging: true }), ["-c", py, ...paths], { encoding: "utf-8" });
-  return JSON.parse(out.trim());
+    for (const b64 of encodedFrames) {
+      const img = new Image();
+      img.src = `data:image/jpeg;base64,${b64}`;
+      await img.decode();
+      if (canvas.width !== img.naturalWidth || canvas.height !== img.naturalHeight) {
+        canvas.width = img.naturalWidth;
+        canvas.height = img.naturalHeight;
+      }
+      ctx.drawImage(img, 0, 0);
+      const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const n = canvas.width * canvas.height;
+      const gray = new Float32Array(n);
+      for (let i = 0, p = 0; i < n; i++, p += 4) {
+        gray[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+      }
+      lumaArrays.push(gray);
+    }
+
+    if (lumaArrays.length === 0) return { minStd: 0.0, maxDiff: 0.0 };
+
+    let minStd = Infinity;
+    for (const arr of lumaArrays) {
+      let sum = 0;
+      for (let i = 0; i < arr.length; i++) sum += arr[i];
+      const mean = sum / arr.length;
+      let sq = 0;
+      for (let i = 0; i < arr.length; i++) {
+        const d = arr[i] - mean;
+        sq += d * d;
+      }
+      const std = Math.sqrt(sq / arr.length);
+      if (std < minStd) minStd = std;
+    }
+
+    let maxDiff = lumaArrays.length > 1 ? 0.0 : 10.0;
+    for (let k = 0; k < lumaArrays.length - 1; k++) {
+      const a = lumaArrays[k];
+      const b = lumaArrays[k + 1];
+      const len = Math.min(a.length, b.length);
+      let diffSum = 0;
+      for (let i = 0; i < len; i++) diffSum += Math.abs(b[i] - a[i]);
+      const meanDiff = diffSum / Math.max(1, len);
+      if (meanDiff > maxDiff) maxDiff = meanDiff;
+    }
+
+    return { minStd, maxDiff };
+  }, shotsBase64);
 }
 
 if (isDirectCliRun(import.meta.url)) {

@@ -46,7 +46,7 @@ Before delivering any video to the user:
 
 ## 2. Sound Design & Pacing Map
 
-| Visual Action | Recommended Procedural SFX (`core/audio/synth_audio.py`) | Recommended Gain |
+| Visual Action | Recommended Procedural SFX (`core/audio/synth-audio.mjs`) | Recommended Gain |
 | --- | --- | :---: |
 | Card / paper entrance | `paper_flip` or `whoosh` | `0.65 – 0.80` |
 | Marker / highlighter sweep | `marker` | `0.75 – 0.90` |
@@ -56,4 +56,4 @@ Before delivering any video to the user:
 | Map radar / telemetry lock | `radar_ping` or `data_tick` | `0.55 – 0.70` |
 | Tension buildup before reveal | `riser` | `0.65 – 0.75` |
 
-Pair the Foley cues with one of the 6 procedural BGM beds (`editorial_pulse`, `minimal_pad`, `cyber_grid`, `docu_drone`, `bento_warm`, `finance_drive`). `mix_master.py` automatically ducks the BGM by `-9 dB` whenever narrator speech is active and normalizes the master to **`-14 LUFS`**.
+Pair the Foley cues with one of the 6 procedural BGM beds (`editorial_pulse`, `minimal_pad`, `cyber_grid`, `docu_drone`, `bento_warm`, `finance_drive`). `mix-master.mjs` automatically ducks the BGM by `-9 dB` whenever narrator speech is active and normalizes the master to **`-14 LUFS`**.

@@ -22,7 +22,7 @@ import { spawn, execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { clamp, lerp, spring, createRng, noise2D, Easing } from "../runtime/motion.js";
 import { launchHeadlessBrowser } from "../render/browser.mjs";
-import { isDirectCliRun, resolvePythonBin, startStaticServer } from "../render/server.mjs";
+import { isDirectCliRun, startStaticServer } from "../render/server.mjs";
 import { runReadcheck } from "../render/readcheck.mjs";
 import { loadAllStyles } from "../scripts/build-catalog.mjs";
 import { LOCALES, SITE_PACKS, README_PACKS } from "../scripts/i18n-packs.mjs";
@@ -204,51 +204,138 @@ async function testPluginManifests() {
 }
 
 async function testAudioPipeline() {
-  console.log("\n[5/8] Procedural Foley, Offline TTS & -14 LUFS Audio Mixer Checks");
+  console.log("\n[5/8] Pure-Node.js Procedural Foley, VieNeu-TTS Adapter & -14 LUFS Mixer Checks");
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-audio-test-"));
-  const pyBin = resolvePythonBin();
   try {
+    // 1. Verify all 14 procedural Foley SFX + 6 BGM beds via pure-Node.js DSP
+    const synthMod = await import("../audio/synth-audio.mjs");
+    for (const sfxName of synthMod.SFX_NAMES) {
+      const clip = synthMod.synthSfx(sfxName);
+      assert.ok(clip.frames > 1000, `SFX ${sfxName} should have audio frames`);
+      assert.ok(clip.left.every(Number.isFinite) && clip.right.every(Number.isFinite), `SFX ${sfxName} must be finite`);
+    }
+    for (const bgmName of synthMod.BGM_STYLES) {
+      const bed = synthMod.synthBgm(bgmName, 2.0);
+      assert.equal(bed.frames, 2 * synthMod.SR);
+      assert.ok(bed.left.every(Number.isFinite) && bed.right.every(Number.isFinite), `BGM ${bgmName} must be finite`);
+    }
+
     const sfxWav = path.join(tmp, "stamp.wav");
-    execFileSync(pyBin, [path.join(REPO_ROOT, "core/audio/synth_audio.py"), "--sfx", "stamp", "--out", sfxWav], {
+    execFileSync(process.execPath, [path.join(REPO_ROOT, "core/audio/synth-audio.mjs"), "--sfx", "stamp", "--out", sfxWav], {
       stdio: "pipe",
     });
     assert.ok(fs.statSync(sfxWav).size > 4000);
 
+    // 2. Verify VieNeu voice catalog discovery (when sibling VieNeu-TTS-Rust assets are present)
+    const voicesOut = execFileSync(
+      process.execPath,
+      [path.join(REPO_ROOT, "core/audio/vieneu-tts.mjs"), "--list-voices", "--json"],
+      { encoding: "utf-8" }
+    );
+    const voicesInfo = JSON.parse(voicesOut);
+    if (voicesInfo.voicesJson) {
+      assert.ok(voicesInfo.presets >= 33, `Expected >= 33 VieNeu preset voices, got ${voicesInfo.presets}`);
+      assert.ok(voicesInfo.voices.some((v) => v.id === "adam_bua"), "Expected adam_bua preset voice");
+      assert.ok(voicesInfo.voices.some((v) => v.id === "hai_dang"), "Expected hai_dang preset voice");
+    }
+
+    // 3. Verify offline silent timing fallback + SRT + captions.json (zero Python/FFmpeg)
     const voWav = path.join(tmp, "vo.wav");
     const srtPath = path.join(tmp, "new-folder", "vo.srt");
+    const jsonPath = path.join(tmp, "vo.json");
     execFileSync(
-      pyBin,
+      process.execPath,
       [
-        path.join(REPO_ROOT, "core/audio/tts_align.py"),
+        path.join(REPO_ROOT, "core/audio/vieneu-tts.mjs"),
         "--offline",
         "--lang",
-        "vi",
+        "vi-roast",
         "--text",
         "Nghe đồn học bảy ngày là tự do tài chính. Chỉ cần đóng tiền.",
         "--out-wav",
         voWav,
         "--out-srt",
         srtPath,
+        "--out-json",
+        jsonPath,
       ],
       { stdio: "pipe" }
     );
     assert.ok(fs.existsSync(srtPath) && fs.statSync(voWav).size > 4000);
-    if (process.platform === "darwin" && fs.existsSync("/usr/bin/say")) {
-      const voicePayload = fs.readFileSync(voWav).subarray(4096);
-      assert.ok(voicePayload.some((b) => b !== 0), "macOS offline TTS fallback should synthesize audible speech via say");
-    }
+    const voMeta = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+    assert.equal(voMeta.voice, "adam_bua");
+    assert.equal(voMeta.cues.length, 2, "Expected 2 sentence cues");
 
+    // 4. Verify VieNeu JSON-lines `worker` protocol + multi-speaker WAV stitching & exact alignment
+    const mockWorker = path.join(tmp, "mock-vieneu.mjs");
+    fs.writeFileSync(
+      mockWorker,
+      `#!${process.execPath}
+import fs from "node:fs";
+import path from "node:path";
+import readline from "node:readline";
+function writeMonoWav(p, durSec, freq) {
+  const sr = 48000, n = Math.round(durSec * sr), dataSize = n * 2;
+  const b = Buffer.allocUnsafe(44 + dataSize);
+  b.write("RIFF", 0); b.writeUInt32LE(36 + dataSize, 4); b.write("WAVE", 8);
+  b.write("fmt ", 12); b.writeUInt32LE(16, 16); b.writeUInt16LE(1, 20); b.writeUInt16LE(1, 22);
+  b.writeUInt32LE(sr, 24); b.writeUInt32LE(sr * 2, 28); b.writeUInt16LE(2, 32); b.writeUInt16LE(16, 34);
+  b.write("data", 36); b.writeUInt32LE(dataSize, 40);
+  for (let i = 0; i < n; i++) b.writeInt16LE(Math.round(Math.sin(2 * Math.PI * freq * i / sr) * 14000), 44 + i * 2);
+  fs.writeFileSync(p, b);
+}
+const rl = readline.createInterface({ input: process.stdin });
+rl.on("line", (line) => {
+  if (!line.trim()) return;
+  const req = JSON.parse(line);
+  process.stdout.write(JSON.stringify({ event: "loaded", id: req.id, backend: "candle-cpu-q8", model: "q8", sampleRate: 48000 }) + "\\n");
+  req.scenes.forEach((sc, idx) => {
+    const dur = idx === 0 ? 1.2 : 1.5;
+    writeMonoWav(path.join(req.directory, "scene-" + idx + ".wav"), dur, idx === 0 ? 220 : 330);
+    process.stdout.write(JSON.stringify({ event: "scene", id: req.id, index: idx, seconds: dur }) + "\\n");
+  });
+  process.stdout.write(JSON.stringify({ event: "complete", id: req.id }) + "\\n");
+});
+`,
+      { mode: 0o755 }
+    );
+    const workerWav = path.join(tmp, "worker-vo.wav");
+    const workerJson = path.join(tmp, "worker-vo.json");
+    const workerSrt = path.join(tmp, "worker-vo.srt");
+    const { generateVoiceover } = await import("../audio/vieneu-tts.mjs");
+    const wRes = await generateVoiceover({
+      scenes: [
+        { narration: "Vào cửa 0 đồng, ra cửa âm ví.", voice: "adam_bua", gapSec: 0.2 },
+        { narration: "Phễu càng sâu, Thầy càng thương.", voice: "truc_ly" },
+      ],
+      vieneuBin: mockWorker,
+      strict: true,
+      outWav: workerWav,
+      outJson: workerJson,
+      outSrt: workerSrt,
+    });
+    assert.equal(wRes.engine, "vieneu-tts");
+    assert.equal(wRes.cues.length, 2);
+    assert.equal(wRes.cues[0].voice, "adam_bua");
+    assert.equal(wRes.cues[1].voice, "truc_ly");
+    assert.equal(wRes.cues[0].start, 0);
+    assert.equal(wRes.cues[0].end, 1.2);
+    assert.equal(wRes.cues[1].start, 1.4);
+    assert.equal(wRes.cues[1].end, 2.9);
+    assert.ok(fs.existsSync(workerSrt) && fs.statSync(workerWav).size > 400000);
+
+    // 5. Verify pure-Node.js mixer + sidechain ducking + FFmpeg -14 LUFS mastering
     const mixWav = path.join(tmp, "mix.wav");
     execFileSync(
-      pyBin,
+      process.execPath,
       [
-        path.join(REPO_ROOT, "core/audio/mix_master.py"),
+        path.join(REPO_ROOT, "core/audio/mix-master.mjs"),
         "--duration",
         "5.0",
         "--bgm",
         "bento_warm",
         "--voice",
-        voWav,
+        workerWav,
         "--events-json",
         '[{"t":0.3,"sfx":"whoosh"},{"t":2.0,"sfx":"pop"}]',
         "--out",
@@ -257,7 +344,7 @@ async function testAudioPipeline() {
       { stdio: "pipe" }
     );
     assert.ok(fs.statSync(mixWav).size > 100000);
-    pass("Procedural SFX, offline TTS + SRT generation, and -14 LUFS sidechain mixer passed");
+    pass("Pure-Node.js Foley/BGM synth, VieNeu-TTS worker + multi-speaker alignment, and -14 LUFS mixer passed");
   } finally {
     fs.rmSync(tmp, { recursive: true, force: true });
   }
@@ -431,6 +518,8 @@ async function testRepoCliAndTrailer() {
   const listOut = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/cli.mjs"), "list"], { encoding: "utf-8" });
   assert.ok(listOut.includes("1 Deterministic Template(s)"), "CLI list should report 1 template");
   assert.ok(listOut.includes("vn-sarcastic-roast"), "CLI list should include vn-sarcastic-roast");
+  const voicesOut = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/cli.mjs"), "voices"], { encoding: "utf-8" });
+  assert.ok(voicesOut.includes("VieNeu-TTS Voice Library"), "CLI voices should display VieNeu voice catalog");
   assert.ok(isDirectCliRun(import.meta.url), "Cross-platform isDirectCliRun guard must match active script");
   const buildHelp = execFileSync(process.execPath, [path.join(REPO_ROOT, "core/build-film.mjs"), "--help"], { encoding: "utf-8" });
   assert.ok(buildHelp.includes("Usage: node core/build-film.mjs"), "build-film.mjs CLI entrypoint must execute");

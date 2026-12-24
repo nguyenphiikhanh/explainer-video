@@ -8,7 +8,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
-import { startStaticServer, REPO_ROOT, isDirectCliRun, resolvePythonBin } from "./server.mjs";
+import { startStaticServer, REPO_ROOT, isDirectCliRun } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl } from "./browser.mjs";
 
 export async function renderExplainer({
@@ -205,45 +205,37 @@ function clampTime(v, lo, hi) {
 }
 
 function convertPngToWebp(inPng, outWebp, targetWidth) {
-  const py = `
-import sys
-from PIL import Image
-im = Image.open(sys.argv[1]).convert("RGB")
-tw = int(sys.argv[3])
-if tw > 0 and im.width != tw:
-    th = round(im.height * (tw / im.width))
-    im = im.resize((tw, th), Image.Resampling.LANCZOS)
-im.save(sys.argv[2], format="WEBP", quality=88, method=4)
-`;
-  execFileSync(resolvePythonBin({ imaging: true }), ["-c", py, inPng, outWebp, String(targetWidth)]);
+  const vf = targetWidth > 0 ? ["-vf", `scale=${Math.round(targetWidth)}:-1:flags=lanczos`] : [];
+  execFileSync(
+    "ffmpeg",
+    ["-y", "-i", inPng, ...vf, "-c:v", "libwebp", "-quality", "88", "-compression_level", "4", outWebp],
+    { stdio: "ignore" }
+  );
 }
 
 function assembleAnimatedWebp(framesDir, outWebp, fps, targetWidth) {
-  const py = `
-import glob, os, sys
-from PIL import Image
-files = sorted(glob.glob(os.path.join(sys.argv[1], "f_*.jpg")))
-tw = int(sys.argv[4])
-frames = []
-for f in files:
-    im = Image.open(f).convert("RGB")
-    if tw > 0 and im.width != tw:
-        th = round(im.height * (tw / im.width))
-        im = im.resize((tw, th), Image.Resampling.LANCZOS)
-    frames.append(im)
-dur_ms = max(20, round(1000.0 / float(sys.argv[3])))
-frames[0].save(
-    sys.argv[2],
-    format="WEBP",
-    save_all=True,
-    append_images=frames[1:],
-    duration=dur_ms,
-    loop=0,
-    quality=78,
-    method=3,
-)
-`;
-  execFileSync(resolvePythonBin({ imaging: true }), ["-c", py, framesDir, outWebp, String(fps), String(targetWidth)]);
+  const vf = targetWidth > 0 ? ["-vf", `scale=${Math.round(targetWidth)}:-1:flags=lanczos`] : [];
+  execFileSync(
+    "ffmpeg",
+    [
+      "-y",
+      "-framerate",
+      String(fps),
+      "-i",
+      path.join(framesDir, "f_%04d.jpg"),
+      ...vf,
+      "-c:v",
+      "libwebp_anim",
+      "-loop",
+      "0",
+      "-quality",
+      "78",
+      "-compression_level",
+      "3",
+      outWebp,
+    ],
+    { stdio: "ignore" }
+  );
 }
 
 // CLI entrypoint

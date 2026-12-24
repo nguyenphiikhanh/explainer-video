@@ -40,6 +40,6 @@ Luôn dùng font Unicode hỗ trợ đầy đủ dấu tiếng Việt (`Noto San
 
 ## Giọng đọc tiếng Việt & Tùy biến nhanh
 
-- **Giọng đọc miễn phí (`edge-tts`)**: Dùng cờ `--lang vi` (`vi-VN-NamMinhNeural`, nam sắc lạnh) hoặc `--lang vi-female` (`vi-VN-HoaiMyNeural`, nữ điềm tĩnh mỉa mai) trong `core/audio/tts_align.py`. Tăng `--rate "+6%"` để nhịp cà khịa gắt và gọn hơn.
+- **Giọng đọc offline miễn phí (`VieNeu-TTS-Rust` 48 kHz)**: Dùng `node core/audio/vieneu-tts.mjs` (hoặc `node core/cli.mjs voices` để xem 33 giọng 3 miền). Gợi ý hợp style cà khịa: `--voice adam_bua` (nam cà khịa tự nhiên), `--voice hai_dang` (nam sắc gọn), `--voice truc_ly` (nữ Bắc điềm tĩnh), `--voice thuy_dung` (nữ Nam). Có thể chỉnh `--speed 1.06 --prosody expressive` để nhịp cà khịa gắt và gọn hơn, hoặc dùng `--scenes-json` để đổi nhiều giọng trong cùng 1 video.
 - **Giọng đọc studio (Vbee / ElevenLabs)**: Có thể dùng `core/audio/openspeaker-tts.mjs` khi cần chất giọng diễn xuất sâu hơn.
 - **Đổi sang chủ đề khác**: Thay mảng `TIERS`, `FLEX_CARDS`, `DIALOGUE`, `VERDICT` và `CAPTIONS` trong [demo/index.html](demo/index.html) để chuyển ngay sang châm biếm **"Sếp vẽ bánh công sở"**, **"Trend sống ảo mạng xã hội"** hoặc **"Startup AI thổi phồng"** mà vẫn giữ nguyên cấu trúc 6 hồi và độ an toàn khung hình `16:9` / `9:16`.

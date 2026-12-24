@@ -135,9 +135,18 @@ function buildLocaleReadme(locale, styles, stations) {
     .map(([q, a], idx) => `<details${idx < 2 ? " open" : ""}>\n<summary><b>${q}</b></summary>\n\n${a}\n\n</details>`)
     .join("\n\n");
 
+  const overviewBlock = pack.overviewHeading
+    ? `<a id="overview"></a>\n\n${pack.overviewHeading}\n\n${pack.overviewBody}\n\n---\n\n`
+    : "";
+
+  const usageBlock = pack.usageHeading
+    ? `<a id="usage"></a>\n\n${pack.usageHeading}\n\n${pack.usageBody}\n\n---\n\n`
+    : "";
+
   const badgesBar = `<p align="center">
   <a href="https://github.com/doorlessai/explainer-video/stargazers"><img src="https://img.shields.io/github/stars/doorlessai/explainer-video?style=flat-square&logo=github&color=18181b" alt="GitHub Stars" /></a>
   <a href="#styles"><img src="https://img.shields.io/badge/Style-vn--sarcastic--roast-ef4444?style=flat-square&logo=youtube&logoColor=white" alt="vn-sarcastic-roast" /></a>
+  <a href="#overview"><img src="https://img.shields.io/badge/Runtime-Zero%20Python%20%C2%B7%20Node.js%20%2B%20Rust%20TTS-0ea5e9?style=flat-square" alt="Zero Python" /></a>
   <a href="${repoRel}LICENSE"><img src="https://img.shields.io/badge/License-MIT-16a34a?style=flat-square" alt="MIT License" /></a>
 </p>`;
 
@@ -158,7 +167,7 @@ ${pack.workflowLine}
 
 ${pack.studioSub}
 
-[${pack.nav[1]}](#quick-start) · [${pack.guideNav}](https://x.com/AveryRunsAI/status/2129862667384897708) · [${pack.nav[2]}](#styles) · [${pack.nav[3]}](#faq) · [${pack.nav[5]}](#community)
+[${pack.nav[1]}](#overview) · [${pack.nav[2]}](#usage) · [${pack.nav[3]}](#quick-start) · [${pack.guideNav}](docs/ARCHITECTURE.md) · [${pack.nav[4]}](#styles) · [${pack.nav[5]}](#faq)
 
 [**${pack.watchWithSound}**](${galleryUrl})
 
@@ -172,13 +181,13 @@ ${pack.studioSub}
 
 ---
 
-${pack.whyHeading}
+${overviewBlock}${pack.whyHeading}
 
 ${pack.whyTable}
 
 ---
 
-${featuredBlock}${sponsorBlock}<a id="quick-start"></a>
+${usageBlock}${featuredBlock}${sponsorBlock}<a id="quick-start"></a>
 
 ${pack.quickHeading}
 
