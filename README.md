@@ -4,6 +4,18 @@ Công cụ dựng video châm biếm & giải thích tiếng Việt **1080p MP4 
 
 ---
 
+## Mục lục
+
+1. [Tổng quan kiến trúc](#tổng-quan-kiến-trúc)
+2. [Cài đặt](#cài-đặt)
+3. [Cách sử dụng CLI](#cách-sử-dụng-cli)
+4. [Hướng dẫn lên kịch bản & âm thanh](#hướng-dẫn-lên-kịch-bản--âm-thanh)
+5. [Hướng dẫn tạo Style mới & tùy biến](#hướng-dẫn-tạo-style-mới--tùy-biến)
+6. [Sử dụng với Google Antigravity, Claude Code & OpenAI Codex](#sử-dụng-với-google-antigravity-claude-code--openai-codex)
+7. [Giấy phép](#giấy-phép)
+
+---
+
 ## Tổng quan kiến trúc
 
 Dự án kết hợp **Node.js**, **Headless Chromium**, **FFmpeg** và **VieNeu-TTS-Rust** để biên dịch một cảnh HTML5 Canvas thành video 1080p hoàn chỉnh kèm giọng đọc tiếng Việt 48 kHz, phụ đề `.srt`, hiệu ứng Foley SFX và nhạc nền chuẩn `-14 LUFS`.
@@ -11,8 +23,8 @@ Dự án kết hợp **Node.js**, **Headless Chromium**, **FFmpeg** và **VieNeu
 | Thành phần | Công cụ / Module | Ghi chú |
 | :--- | :--- | :--- |
 | **Dựng hình & QA** | HTML5 2D Canvas + [readcheck.mjs](core/render/readcheck.mjs) | Chạy trực tiếp trên Chromium qua `playwright-core` (`node_modules` ~14 MB). Tự kiểm tra tràn lề, chồng chữ và đứng hình ngay trên pixel canvas. |
-| **Giọng đọc TTS** | [vieneu-tts.mjs](core/audio/vieneu-tts.mjs) → **VieNeu-TTS-Rust** | Chạy offline thuần Rust (`48 kHz`, mặc định model `q8` GGUF ~186 MB, ~500 MB RAM CPU). Hỗ trợ **33 giọng 3 miền**, nhân bản giọng (voice clone), đổi nhiều giọng trong 1 video, ngữ điệu/cảm xúc và xuất phụ đề `.srt` khớp từng câu. |
-| **BGM, Foley & Mix** | [synth-audio.mjs](core/audio/synth-audio.mjs) + [mix-master.mjs](core/audio/mix-master.mjs) | 100% thuần Node.js (`Float64Array`): tổng hợp 14 hiệu ứng Foley SFX, 6 nền BGM, tự động nén nhạc nền khi có giọng đọc (`-9 dB`) và chuẩn hóa `-14 LUFS` qua FFmpeg `loudnorm`. |
+| **Giọng đọc TTS** | [vieneu-tts.mjs](core/audio/vieneu-tts.mjs) → **VieNeu-TTS-Rust** | Chạy offline thuần Rust (`48 kHz`, mặc định model `q8` GGUF ~186 MB, ~500 MB RAM CPU). Hỗ trợ **33 giọng 3 miền**, nhân bản giọng, đổi nhiều giọng trong 1 video, ngữ điệu/cảm xúc và xuất `.srt` khớp từng cảnh. |
+| **BGM, Foley & Mix** | [synth-audio.mjs](core/audio/synth-audio.mjs) + [mix-master.mjs](core/audio/mix-master.mjs) | 100% thuần Node.js (`Float64Array`): tổng hợp 14 hiệu ứng Foley SFX, 6 nền BGM, tự nén nhạc nền khi có giọng đọc (`-9 dB`) và chuẩn hóa `-14 LUFS` qua FFmpeg `loudnorm`. |
 | **Xuất MP4 & WebP** | [render-video.mjs](core/render/render-video.mjs) → **FFmpeg** | Chụp từng khung hình theo thời gian xác định (`window.seekTo(t)`), xuất H.264 MP4, poster WebP và animated WebP. |
 
 ```text
@@ -60,36 +72,36 @@ cd explainer-video
 npm install
 ```
 
-### 2. Build & tải model `VieNeu-TTS-Rust` (chỉ làm 1 lần)
+### 2. Cài đặt `VieNeu-TTS-Rust` & tải model `q8` (bắt buộc để MP4 có giọng đọc)
 
-Mã nguồn rút gọn của `VieNeu-TTS-Rust` (~2.6 MB, kèm sẵn danh sách 33 giọng) được đặt trong thư mục [`tts/`](tts/Cargo.toml). Chọn 1 trong 3 cách:
+Mã nguồn rút gọn của `VieNeu-TTS-Rust` (~2.6 MB, kèm sẵn 33 giọng) nằm tại [`tts/`](tts/Cargo.toml). Chọn **1 trong 3 cách** dưới đây (chỉ cần làm 1 lần):
 
 ```bash
-# Cách 1: tự build trực tiếp ngay trong dự án (cần Rust 1.92+) + tải model q8 (~186 MB)
+# Cách 1 (nhanh nhất, không cần cài Rust): tải binary dựng sẵn vào tts/ + tải model q8 (~186 MB)
+curl -fL https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest/download/vieneu-linux-x86_64.tar.gz \
+  | tar -xz --strip-components=1 -C tts
+npm run tts:download
+```
+
+*(macOS / Windows: tải gói tương ứng tại [vuisme/VieNeu-TTS-Rust Releases](https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest), giải nén vào `tts/` hoặc `~/.vieneu` rồi chạy `npm run tts:download`.)*
+
+```bash
+# Cách 2: tự biên dịch từ mã nguồn trong tts/ (cần Rust 1.92+) + tải model q8
 npm run build:tts
 npm run tts:download
 ```
 
 ```bash
-# Cách 2 (không cần cài Rust): tải binary dựng sẵn vào ~/.vieneu + tải model q8 (~186 MB)
-mkdir -p ~/.vieneu
-curl -fL https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest/download/vieneu-linux-x86_64.tar.gz \
-  | tar -xz --strip-components=1 -C ~/.vieneu
-~/.vieneu/vieneu download --model q8
-```
-
-*(macOS / Windows: tải gói tương ứng tại [vuisme/VieNeu-TTS-Rust Releases](https://github.com/vuisme/VieNeu-TTS-Rust/releases/latest), giải nén vào `~/.vieneu` và chạy `vieneu download --model q8`.)*
-
-```bash
-# Cách 3 (tuỳ chọn): nối tới server `vieneu serve` / Docker đang chạy sẵn
+# Cách 3: nối tới server `vieneu serve` / Docker đang chạy sẵn
 export VIENEU_SERVER_URL=http://127.0.0.1:8080
 ```
 
-> Thứ tự tự dò `vieneu`: `VIENEU_BIN` → `tts/target/release/vieneu` → `~/.vieneu/vieneu` → `PATH`. Nếu chưa build/cài `vieneu`, hệ thống vẫn tự fallback sang track câm căn nhịp theo WPM (hoặc truyền `--offline-tts`) để xem trước hình ảnh, chạy QA và test bình thường.
+> Thứ tự tự dò `vieneu`: `VIENEU_BIN` → `tts/target/release/vieneu` → `tts/vieneu` → `~/.vieneu/vieneu` → `PATH`.
+> Nếu chưa cài binary/model mà chạy `build-film.mjs`, lệnh sẽ báo lỗi rõ ràng thay vì âm thầm xuất MP4 không tiếng (muốn cố tình xuất bản câm chỉ có BGM/SFX để test hình ảnh thì thêm `--offline-tts` hoặc `--no-voice`).
 
 ---
 
-## Cách sử dụng
+## Cách sử dụng CLI
 
 ### 1. Xem và chọn giọng đọc (33 giọng 3 miền + giọng nhân bản)
 
@@ -107,7 +119,7 @@ Một số giọng hợp phong cách châm biếm `vn-sarcastic-roast`:
 - `truc_ly` / `mai_anh` *(Bắc · Nữ)* — điềm tĩnh / phong cách tin tức
 - `thuy_dung` *(Nam · Nữ)* · `quang_son` *(Trung · Nam)*
 
-### 2. Xuất video 1080p hoàn chỉnh bằng 1 lệnh
+### 2. Xuất video 1080p có giọng đọc bằng 1 lệnh
 
 ```bash
 # Xuất video 16:9 kèm giọng đọc VieNeu, phụ đề .srt, BGM, Foley SFX và poster WebP
@@ -127,22 +139,18 @@ node core/cli.mjs render vn-sarcastic-roast \
   --out out/roast.mp4
 ```
 
-### 3. Xem trước trực tiếp & kiểm tra QA
+### 3. Xem trước trực tiếp, QA & dùng riêng từng công cụ Audio
 
 ```bash
-# Mở trình xem trước 60fps trên trình duyệt (chuyển nhanh 16:9 <-> 9:16)
+# Xem trước 60fps trên trình duyệt (chuyển nhanh 16:9 <-> 9:16)
 npm run serve
 
-# Chạy kiểm tra tràn lề, chồng chữ và chuyển động trên cả 16:9 & 9:16
+# Kiểm tra tràn lề, chồng chữ và chuyển động trên cả 16:9 & 9:16
 node core/render/readcheck.mjs vn-sarcastic-roast --aspect both
 
 # Chạy toàn bộ bộ kiểm thử
 npm test
-```
 
-### 4. Dùng riêng lẻ từng công cụ Audio (TTS đa giọng, Foley, BGM, Mix)
-
-```bash
 # Tạo giọng đọc hội thoại nhiều nhân vật + xuất .srt và captions.json
 node core/audio/vieneu-tts.mjs \
   --scenes-json '[{"narration":"Vào cửa 0 đồng, ra cửa âm ví.","voice":"adam_bua"},{"narration":"Phễu càng sâu, Thầy càng thương.","voice":"truc_ly","emotion":"vui"}]' \
@@ -150,11 +158,8 @@ node core/audio/vieneu-tts.mjs \
   --out-srt out/captions.srt \
   --out-json out/captions.json
 
-# Tạo riêng 1 hiệu ứng Foley SFX hoặc nền BGM
+# Tạo riêng 1 hiệu ứng Foley SFX / BGM và trộn chuẩn -14 LUFS
 node core/audio/synth-audio.mjs --sfx stamp --out out/stamp.wav
-node core/audio/synth-audio.mjs --bgm editorial_pulse --duration 24 --out out/bgm.wav
-
-# Trộn giọng đọc + BGM + Foley SFX chuẩn -14 LUFS
 node core/audio/mix-master.mjs \
   --duration 24 \
   --bgm editorial_pulse \
@@ -165,11 +170,163 @@ node core/audio/mix-master.mjs \
 
 ---
 
-## Template & Tùy biến
+## Hướng dẫn lên kịch bản & âm thanh
 
-- **Template hiện có:** [`vn-sarcastic-roast`](styles/vn-sarcastic-roast/STYLE.md) — phong cách báo châm biếm, gạch bút lông đỏ, phễu 4 tầng và đóng mộc đỏ ([demo/index.html](styles/vn-sarcastic-roast/demo/index.html)).
-- **Tùy biến nhanh:** chỉnh kịch bản, phụ đề (`CAPTIONS`), sự kiện âm thanh (`EVENTS`) và dữ liệu từng hồi trong `styles/vn-sarcastic-roast/demo/index.html` (hoặc tạo file HTML mới dùng `ExplainerStage`), sau đó chạy `readcheck.mjs` và `build-film.mjs`.
-- **Chi tiết kỹ thuật:** xem thêm [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) và [skills/explainer-video/references/audio-tts-guide.md](skills/explainer-video/references/audio-tts-guide.md).
+### 1. Công thức kịch bản giữ chân người xem (20–45 giây)
+
+Chia video thành **4–6 hồi (`SCENES`)**, mỗi hồi **3.5–5.0 giây**:
+
+1. **Hồi 1 — Hook (`0–3.5s`):** Vào thẳng nghịch lý, con số gây sốc hoặc lời hứa quá đà — không mở bài kiểu *"Chào mừng các bạn..."*.
+2. **Hồi 2–5 — Phơi bày / Phân tích (mỗi hồi `3.5–5s`):** Mỗi hồi chỉ đưa **1 ý chính + 1 con số hoặc ví dụ cụ thể** (`0đ → 99 triệu`, `xe thuê 2 tiếng chụp 300 ảnh`).
+3. **Hồi cuối — Chốt hạ (`3–4s`):** Một câu đúc kết ngắn, sắc, ăn khớp cú đóng mộc (`stamp`) hoặc `sub_drop`.
+
+**Quy tắc viết câu đọc tiếng Việt (`CAPTIONS`):**
+- Mỗi câu dài **12–20 chữ** để giọng đọc rơi đúng vào `3.5–4.5s` (tốc độ tự nhiên ~4–4.5 âm tiết/giây).
+- Dùng dấu câu (`...`, `?`, `!`, `—`) để `--prosody expressive` tự tạo nhịp khựng và nhấn giọng.
+- Hỗ trợ tag biểu cảm/ngắt nghỉ của `VieNeu-TTS-Rust` ngay trong lời thoại: `[cười]`, `[thở dài]`, `[hắng giọng]`, `[nghỉ 0.5s]` *(nếu muốn đọc nguyên văn dấu ngoặc vuông thì viết `\[như thế này]`)*.
+
+### 2. Khai báo kịch bản, đa giọng đọc & Foley trong file HTML
+
+Trong file cảnh (tham khảo [styles/vn-sarcastic-roast/demo/index.html](styles/vn-sarcastic-roast/demo/index.html)), khai báo `SCENES`, `CAPTIONS` và `EVENTS`. `build-film.mjs` sẽ tự đọc `CAPTIONS` (khớp đúng từng mốc `start`) để sinh giọng đọc từng hồi:
+
+```js
+const SCENES = [
+  { id: "hook", title: "Mở màn", start: 0.0, end: 4.0 },
+  { id: "twist", title: "Sự thật", start: 4.0, end: 8.5 },
+  { id: "verdict", title: "Chốt hạ", start: 8.5, end: 12.0 },
+];
+
+// Có thể gắn riêng voice / emotion / speed cho từng hồi để tạo hội thoại nhiều nhân vật
+const CAPTIONS = [
+  { start: 0.15, end: 3.85, voice: "adam_bua", text: "Công ty bảo anh em là gia đình. Nghe ấm lòng chưa?" },
+  { start: 4.15, end: 8.35, voice: "truc_ly", emotion: "vui", text: "OT cuối tuần không lương — vì gia đình ai lại tính tiền." },
+  { start: 8.65, end: 11.85, voice: "adam_bua", text: "Cắt thưởng cuối năm: chúc cả nhà giữ vững tinh thần!" },
+];
+
+const EVENTS = [
+  { t: 0.1, sfx: "pop", gain: 0.7 },
+  { t: 4.0, sfx: "paper_flip", gain: 0.75 },
+  { t: 8.5, sfx: "whoosh", gain: 0.72 },
+  { t: 10.8, sfx: "stamp", gain: 0.95 },
+];
+
+const stage = new ExplainerStage({
+  id: "my-roast",
+  title: "Gia Đình Công Sở",
+  duration: 12,
+  fps: 30,
+  bgm: "editorial_pulse",
+  captions: CAPTIONS,
+  events: EVENTS,
+});
+stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
+```
+
+### 3. Danh sách Foley SFX & BGM sẵn có
+
+- **14 Foley SFX (`core/audio/synth-audio.mjs`):** `whoosh` (chuyển cảnh), `pop` (bật thẻ/icon), `click` (bấm UI), `keystroke` (gõ phím), `marker` (gạch bút lông), `riser` (tăng kịch tính), `sub_drop` (dập bass/twist), `chime` (thông báo/số đẹp), `radar_ping` (quét/soi), `paper_flip` (lật báo), `data_tick` (nhảy số liệu), `glitch` (nhiễu lỗi), `shutter` (chụp ảnh), `stamp` (đóng mộc đỏ).
+- **6 nền BGM (`bgm`):** `editorial_pulse` (báo châm biếm/giải thích), `bento_warm` (hiện đại tươi sáng), `finance_drive` (tài chính/tốc độ), `cyber_grid` (công nghệ/AI), `docu_drone` (điều tra/căng thẳng), `minimal_pad` (tối giản/chiêm nghiệm), hoặc `none`.
+
+*(Xem chi tiết thêm tại [skills/explainer-video/references/director-playbook.md](skills/explainer-video/references/director-playbook.md) và [skills/explainer-video/references/audio-tts-guide.md](skills/explainer-video/references/audio-tts-guide.md).)*
+
+---
+
+## Hướng dẫn tạo Style mới & tùy biến
+
+### 1. Cấu trúc một Style
+
+Mỗi style nằm trong `styles/<ten-style>/` gồm đúng 3 file:
+
+```text
+styles/my-custom-style/
+├── style.json         # Metadata: id, tên, bảng màu palette, bgm mặc định, supports: ["16:9", "9:16"]
+├── STYLE.md           # Tài liệu mỹ thuật, nhịp dựng và quy ước kịch bản (để người & AI agent đọc)
+└── demo/
+    └── index.html     # File cảnh HTML5 Canvas mẫu chạy được cả 16:9 và 9:16
+```
+
+### 2. Quy trình tạo Style mới (4 bước)
+
+Tham khảo trực tiếp template chuẩn [styles/vn-sarcastic-roast/STYLE.md](styles/vn-sarcastic-roast/STYLE.md) và [styles/vn-sarcastic-roast/demo/index.html](styles/vn-sarcastic-roast/demo/index.html):
+
+```bash
+# Bước 1: Nhân bản từ template mẫu vn-sarcastic-roast
+cp -R styles/vn-sarcastic-roast styles/vn-tech-explain
+
+# Bước 2: Chỉnh sửa style.json (đổi id, title, palette, bgm), STYLE.md và demo/index.html
+
+# Bước 3: Xem trước live 60fps & kiểm tra tự động tràn lề / chồng chữ cả 16:9 và 9:16
+npm run serve
+node core/render/readcheck.mjs vn-tech-explain --aspect both
+
+# Bước 4: Xuất thử MP4 có giọng đọc
+node core/build-film.mjs vn-tech-explain --voice hai_dang --out out/tech-explain.mp4
+```
+
+### 3. 4 nguyên tắc bắt buộc khi viết cảnh Canvas
+
+1. **Thuần xác định theo thời gian `t`:** Hàm `stage.start((t, st) => { ... })` phải trả về đúng 1 khung hình duy nhất với mỗi giá trị `t`. **Tuyệt đối không dùng `Math.random()` hay `Date.now()`** — hãy dùng `createRng(seed)` và `noise2D(x, y, seed)` từ `core/runtime/motion.js`.
+2. **Tự co giãn cả `16:9` và `9:16`:** Luôn dựa vào `st.isPortrait`, `st.W`, `st.H` và vùng an toàn `st.safe` (`left`, `right`, `top`, `bottom`, `w`, `h`) thay vì hardcode tọa độ pixel cố định.
+3. **Đăng ký chữ để QA tự động:** Vẽ mọi tiêu đề, số liệu, nhãn, phụ đề bằng `st.drawText(...)`, `st.drawParagraph(...)`, `st.drawChip(...)` và `drawStyledCaptions(...)` (từ `core/runtime/cinema.js`) để `readcheck.mjs` tự phát hiện tràn khung và chồng chữ.
+4. **Chống cảm giác slide tĩnh:** Dùng `st.useCamera({ zoom, x, y, shake, t }, () => { ... })`, chuyển động lò xo `spring()`, `Easing` và chuyển cảnh `drawCutTransition(...)` ở các mốc đổi hồi.
+
+> **Lưu ý:** Bộ test mặc định [run-all-tests.mjs](core/tests/run-all-tests.mjs) hiện kiểm tra số lượng style đang là `1` (`vn-sarcastic-roast`). Khi thêm style mới vào `styles/`, hãy cập nhật số lượng kiểm tra tương ứng trong `testStylesCatalogAndDeterminism()` (hoặc đặt dự án lẻ ngoài thư mục `styles/` rồi truyền đường dẫn trực tiếp `node core/build-film.mjs path/to/index.html --out out/video.mp4`).
+
+---
+
+## Sử dụng với Google Antigravity, Claude Code & OpenAI Codex
+
+Repo đã đóng gói sẵn skill ([skills/explainer-video/SKILL.md](skills/explainer-video/SKILL.md)), hướng dẫn agent ([AGENTS.md](AGENTS.md)), plugin manifest ([plugin.json](plugin.json)) và MCP server ([core/mcp/server.mjs](core/mcp/server.mjs)).
+
+### 1. Kết nối vào từng công cụ
+
+#### Google Antigravity
+Cài trực tiếp repo làm plugin (tự nạp Skill, nút mở side-pane **Explainer Studio** qua [mcp_config.json](mcp_config.json) và quy trình tạo video):
+
+```bash
+cd explainer-video
+agy plugin install .
+```
+
+Hoặc mở trực tiếp thư mục `explainer-video` trong Antigravity — agent sẽ tự đọc `AGENTS.md` và `skills/explainer-video/SKILL.md`.
+
+#### Claude Code
+Gắn skill vào thư mục skills của Claude Code (và tuỳ chọn thêm MCP server để duyệt style):
+
+```bash
+cd explainer-video
+mkdir -p ~/.claude/skills
+ln -s "$PWD/skills/explainer-video" ~/.claude/skills/explainer-video
+
+# (Tuỳ chọn) Thêm MCP Explainer Studio
+claude mcp add explainer-studio -- node "$PWD/core/mcp/server.mjs"
+```
+
+#### OpenAI Codex (và Cursor)
+Gắn skill vào `~/.codex/skills` (hoặc mở thẳng repo làm workspace để Codex tự đọc `AGENTS.md` và `skills/explainer-video/SKILL.md`):
+
+```bash
+cd explainer-video
+mkdir -p ~/.codex/skills
+ln -s "$PWD/skills/explainer-video" ~/.codex/skills/explainer-video
+```
+
+### 2. Prompt mẫu để ra lệnh cho Agent
+
+**Tạo video châm biếm 16:9 YouTube từ chủ đề mới:**
+```text
+Dùng skill explainer-video theo style vn-sarcastic-roast, hãy lên kịch bản 6 hồi dài 24 giây (16:9) châm biếm "văn hóa OT công sở không lương", xuất ra thư mục projects/ot-cong-so/index.html. Chạy readcheck cả 16:9 và 9:16 đến khi pass, rồi render MP4 có giọng đọc VieNeu (--voice adam_bua --prosody expressive) vào out/ot-16x9.mp4.
+```
+
+**Tạo Short 9:16 TikTok / Reels đối đáp 2 giọng đọc:**
+```text
+Dùng explainer-video (style vn-sarcastic-roast) tạo video dọc 9:16 dài 24 giây bóc phốt trend "khởi nghiệp AI chỉ cần 1 prompt". Gán giọng adam_bua cho lời dẫn cà khịa và truc_ly cho lời phản biện trong CAPTIONS, chạy readcheck QA và xuất out/ai-roast-9x16.mp4.
+```
+
+**Yêu cầu Agent tạo hẳn một Style mới:**
+```text
+Dựa theo cấu trúc của styles/vn-sarcastic-roast, hãy tạo một style mới tên styles/vn-news-brief (phong cách bản tin nhanh nền giấy sáng, bảng màu xanh navy + đỏ nhấn, dùng bgm finance_drive) gồm đủ style.json, STYLE.md và demo/index.html hỗ trợ 16:9 & 9:16. Chạy readcheck và render thử với giọng mai_anh.
+```
 
 ---
 

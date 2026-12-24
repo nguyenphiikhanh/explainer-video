@@ -74,6 +74,7 @@ export async function buildCompleteFilm({
     let voiceInfo = null;
     try {
       let voiceWav = null;
+      let hasExplicitCueTiming = false;
       const hasVoiceSource =
         Boolean(meta.narration) ||
         (Array.isArray(meta.voiceScenes) && meta.voiceScenes.length > 0);
@@ -90,6 +91,10 @@ export async function buildCompleteFilm({
               ? meta.captions
               : null;
 
+        hasExplicitCueTiming = Boolean(
+          sceneUnits && sceneUnits.some((s) => typeof s.start === "number" && Number.isFinite(s.start))
+        );
+
         voiceInfo = await generateVoiceover({
           text: meta.narration || "",
           scenes: sceneUnits,
@@ -102,27 +107,33 @@ export async function buildCompleteFilm({
           emotionStrength: emotionStrength ?? meta.emotionStrength ?? null,
           gpu,
           forceOffline: offlineTts,
+          strict: !offlineTts,
           outWav: voiceWav,
           outSrt,
         });
       }
 
+      let renderDuration = Number(meta.duration);
       if (outMp4) {
         mixWav = path.join(tmpWork, "mix.wav");
-        buildMasterMix({
-          duration: Number(meta.duration),
+        const mixInfo = buildMasterMix({
+          duration: renderDuration,
           bgmStyle: bgmOverride || meta.bgm || "editorial_pulse",
           events: meta.events || [],
           voicePath: voiceWav && fs.existsSync(voiceWav) ? voiceWav : null,
+          voiceOffset: hasExplicitCueTiming ? 0.0 : 0.25,
           outWav: mixWav,
         });
+        if (mixInfo.duration > renderDuration) {
+          renderDuration = mixInfo.duration;
+        }
       }
 
       await renderExplainer({
         target,
         aspect,
         fps,
-        duration: meta.duration,
+        duration: renderDuration,
         outMp4,
         outWebp,
         outPoster,
@@ -133,7 +144,7 @@ export async function buildCompleteFilm({
       return {
         ok: true,
         id: meta.id,
-        duration: meta.duration,
+        duration: renderDuration,
         aspect,
         outMp4,
         outWebp,

@@ -288,6 +288,8 @@ export function normalizeScenesInput({ text = "", scenes = null, defaultVoice = 
   return list.map((s) => ({
     narration: s.narration,
     voice: s.voice || defaultVoice,
+    start: typeof s.start === "number" && Number.isFinite(s.start) ? s.start : null,
+    end: typeof s.end === "number" && Number.isFinite(s.end) ? s.end : null,
     prosody: s.prosody,
     style: s.style,
     emotion: s.emotion,
@@ -493,7 +495,7 @@ async function synthesizeWithVieNeuServer({ serverUrl, scenes, defaultVoice, syn
  */
 function stitchSceneWavs(wavPaths, scenes, outWav) {
   const segments = [];
-  let totalFrames = 0;
+  let cursorFrame = 0;
 
   for (let i = 0; i < wavPaths.length; i++) {
     const wavPath = wavPaths[i];
@@ -501,15 +503,19 @@ function stitchSceneWavs(wavPaths, scenes, outWav) {
     if (!audio || audio.sampleRate !== SR) {
       audio = loadAudioStereo48k(wavPath);
     }
-    const gapFrames = i < wavPaths.length - 1 ? Math.max(0, Math.round((scenes[i].gapSec ?? 0.22) * SR)) : 0;
-    const startFrame = totalFrames;
+    const targetStart = scenes[i].start !== null && scenes[i].start !== undefined
+      ? Math.max(0, Math.round(scenes[i].start * SR))
+      : cursorFrame;
+    const startFrame = Math.max(cursorFrame, targetStart);
     const endFrame = startFrame + audio.frames;
+    const gapFrames = i < wavPaths.length - 1 ? Math.max(0, Math.round((scenes[i].gapSec ?? 0.22) * SR)) : 0;
     segments.push({ audio, startFrame, endFrame, scene: scenes[i] });
-    totalFrames = endFrame + gapFrames;
+    cursorFrame = endFrame + gapFrames;
   }
 
-  const left = new Float64Array(Math.max(1, totalFrames));
-  const right = new Float64Array(Math.max(1, totalFrames));
+  const totalFrames = Math.max(1, cursorFrame);
+  const left = new Float64Array(totalFrames);
+  const right = new Float64Array(totalFrames);
   const cues = [];
 
   for (const seg of segments) {
@@ -665,6 +671,7 @@ export async function generateVoiceover({
     } catch (err) {
       if (strict) throw err;
       fallbackReason = err.message;
+      console.error(`[vieneu-tts] WARNING: Falling back to silent offline timing — ${fallbackReason}`);
       engineUsed = "offline-fallback";
       backendUsed = "silent-timing";
       ({ duration, cues } = generateOfflineFallback(normalizedScenes, outWav));
