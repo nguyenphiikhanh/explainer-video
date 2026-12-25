@@ -1,0 +1,43 @@
+{
+  "id": "vn-cakhia-shorts",
+  "station": "02-viral-shorts",
+  "stationTitleEn": "Viral Shorts & Storytelling",
+  "stationTitleZh": "竖屏互动故事短视频",
+  "order": 4,
+  "titleEn": "Vietnamese Satirical Editorial-Cartoon Shorts (9:16)",
+  "titleZh": "越南语讽刺漫画吐槽风竖屏故事",
+  "taglineEn": "Bold-inked 9:16 satirical caricature storytelling style for Vietnamese roasts, office satire, and sharp social commentary — with exaggerated expressions, comic props, red rubber stamps, and punchy karaoke captions.",
+  "taglineZh": "粗黑描边讽刺漫画风9:16竖屏模板：夸张角色微表情、硬阴影吐槽道具、红印章暴击与高对比逐词高亮字幕。",
+  "palette": [
+    "#F4ECD8",
+    "#111827",
+    "#FACC15",
+    "#EF4444",
+    "#0D9488",
+    "#F97316",
+    "#1B1F30"
+  ],
+  "bgm": "editorial_pulse",
+  "demoTitleEn": "Kế Hoạch Lương Trăm Triệu · Hẹn Thứ Hai Tuần Sau!",
+  "demoTitleZh": "月薪过亿计划：下周一再开始！",
+  "duration": 24,
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "tech": [
+    "Dedicated /core/runtime/satire-kit.js editorial-cartoon engine: 4px bold ink outlines, Ben-Day halftone newsprint, and hard comic offset shadows",
+    "Exaggerated caricature character rig: smug cocked eyebrows, side-eye, deadpan eyelids, OT eye bags, facepalm, shrug, mic-drop, anger vein, and sweat flood",
+    "Satirical props & FX: rocket fake_chart, fly-out empty_wallet, flaming laptop_fire, deadline_bomb, megaphone, red rubber stamp slams, and high-contrast comic karaoke captions"
+  ],
+  "bestForEn": [
+    "Vietnamese satirical storytelling, workplace/startup roasts, hustle-culture mockery, and sharp cà khịa shorts",
+    "Character-driven comedy skits and deadpan social commentary on TikTok, YouTube Shorts, and Reels",
+    "High-punch 9:16 videos combining editorial cartoon art with elevated karaoke subtitles"
+  ],
+  "bestForZh": [
+    "越南语讽刺吐槽、职场画饼、伪干货拆穿类短视频",
+    "强反差角色互动喜剧与社会观察短片",
+    "高对比度漫画风逐词高亮字幕竖屏视频"
+  ]
+}
