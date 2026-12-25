@@ -1,0 +1,43 @@
+{
+  "id": "vn-news-brief",
+  "station": "05-finance-maps",
+  "stationTitleEn": "Finance, News & Data Briefs",
+  "stationTitleZh": "财经快讯与数据简报",
+  "order": 2,
+  "titleEn": "Vietnamese Editorial News Brief",
+  "titleZh": "越南语新闻快讯简报",
+  "taglineEn": "Crisp archival newsprint desk with authoritative navy typography, crimson breaking accents, animated bar charts, and tight broadcast pacing.",
+  "taglineZh": "浅色纸面新闻快讯版式，深海军蓝排版搭配醒目红点缀与动态数据图表。",
+  "palette": [
+    "#F6F2E9",
+    "#0F2342",
+    "#C81E2B",
+    "#1E3A66",
+    "#FFFDF9",
+    "#0D7A6F",
+    "#4A5568"
+  ],
+  "bgm": "finance_drive",
+  "demoTitleEn": "Bản Tin Nhanh: Kinh Tế Số & Làn Sóng AI Việt Nam",
+  "demoTitleZh": "新闻快讯：越南数字经济与AI浪潮",
+  "duration": 28,
+  "supports": [
+    "16:9",
+    "9:16"
+  ],
+  "tech": [
+    "HiDPI Canvas 2D light newsprint paper grain and editorial broadcast masthead",
+    "Animated KPI counters, 3-column brief cards, rising comparison bar charts, and split pros/cons desk",
+    "Native Vietnamese Unicode serif/sans hierarchy and dual-aspect 16:9 / 9:16 broadcast framing"
+  ],
+  "bestForEn": [
+    "Vietnamese daily news recaps, market briefings, and business updates",
+    "Fast 20–60s tech, finance, and policy explainers with clean numbers",
+    "Editorial YouTube Shorts, Reels, and LinkedIn news bulletins"
+  ],
+  "bestForZh": [
+    "越南语每日新闻速递与商业财经简报",
+    "20–60秒科技、金融与政策数据解读",
+    "适合横竖屏的新闻快讯短视频"
+  ]
+}

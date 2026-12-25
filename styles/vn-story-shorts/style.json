@@ -1,0 +1,43 @@
+{
+  "id": "vn-story-shorts",
+  "station": "02-viral-shorts",
+  "stationTitleEn": "Viral Shorts & Storytelling",
+  "stationTitleZh": "竖屏互动故事短视频",
+  "order": 3,
+  "titleEn": "Vietnamese Interactive Storytelling Shorts (9:16)",
+  "titleZh": "越南语竖屏角色互动故事风",
+  "taglineEn": "9:16-first multi-topic storytelling stage with expressive animated characters, character-prop interactions, and elevated word-by-word karaoke captions.",
+  "taglineZh": "专为9:16竖屏打造的多题材故事风格：可交互动画角色、道具互动、抬高版逐词高亮字幕。",
+  "palette": [
+    "#FBF7F0",
+    "#161D2F",
+    "#FF6B4A",
+    "#FFB703",
+    "#2A9D8F",
+    "#263147",
+    "#64748B"
+  ],
+  "bgm": "bento_warm",
+  "demoTitleEn": "Quy Tắc 2 Phút · Chuyện Nhỏ Đổi Thói Quen",
+  "demoTitleZh": "两分钟法则：小行动改变习惯",
+  "duration": 22,
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "tech": [
+    "Modular 2D articulated character rig with 6 facial expressions, blinking, lip-sync, and interactive poses",
+    "Character-to-character prop passing, speech bubbles, domino physics chain, and scene mood switching",
+    "Elevated word-by-word karaoke caption engine safe above TikTok/Reels/Shorts bottom UI"
+  ],
+  "bestForEn": [
+    "Multi-topic 9:16 Vietnamese storytelling (psychology, life lessons, habits, career, fables, tech)",
+    "Character-driven Shorts, TikTok, and Instagram Reels with interactive dialogue",
+    "High-retention videos requiring elevated word-by-word highlighted subtitles"
+  ],
+  "bestForZh": [
+    "多题材越南语竖屏故事（心理、成长、职场、寓言、科普）",
+    "带角色对话与道具互动的短视频",
+    "高留存逐词高亮字幕竖屏视频"
+  ]
+}
