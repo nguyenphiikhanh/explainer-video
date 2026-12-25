@@ -28,6 +28,7 @@ export async function renderExplainer({
   posterTime = null,
   posterWidth = 960,
   audioPath = null,
+  workers = 1,
   browserInstance = null,
 } = {}) {
   const resolved = resolveTargetUrl(target, "", REPO_ROOT);
@@ -112,83 +113,174 @@ export async function renderExplainer({
       const absOut = path.resolve(outMp4);
       fs.mkdirSync(path.dirname(absOut), { recursive: true });
       const totalFrames = Math.max(1, Math.round(totalDur * fps));
+      const numWorkers = Math.max(1, Math.min(Number(workers) || 1, 6));
 
-      const tmpSilent = audioPath ? `${absOut}.silent.mp4` : absOut;
-      const ffArgs = [
-        "-y",
-        "-f",
-        "image2pipe",
-        "-vcodec",
-        "mjpeg",
-        "-framerate",
-        String(fps),
-        "-i",
-        "-",
-      ];
-      if (viewW % 2 !== 0 || viewH % 2 !== 0) {
-        ffArgs.push("-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2");
-      }
-      ffArgs.push(
-        "-c:v",
-        "libx264",
-        "-preset",
-        "fast",
-        "-crf",
-        "18",
-        "-pix_fmt",
-        "yuv420p",
-        "-movflags",
-        "+faststart",
-        tmpSilent
-      );
-
-      await new Promise((resolve, reject) => {
-        const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
-        let errLog = "";
-        ff.stderr.on("data", (d) => (errLog += d.toString()));
-        ff.on("error", reject);
-        ff.on("close", (code) => {
-          if (code === 0) resolve();
-          else reject(new Error(`FFmpeg exited with code ${code}: ${errLog.slice(-500)}`));
-        });
-
-        (async () => {
-          try {
-            for (let f = 0; f < totalFrames; f++) {
-              const t = startTime + f / fps;
-              await page.evaluate((sec) => window.seekTo(sec), t);
-              const buf = await page.screenshot({ type: "jpeg", quality: 92 });
-              if (!ff.stdin.write(buf)) {
-                await new Promise((r) => ff.stdin.once("drain", r));
-              }
-            }
-            ff.stdin.end();
-          } catch (e) {
-            ff.kill("SIGKILL");
-            reject(e);
-          }
-        })();
-      });
-
-      if (audioPath && fs.existsSync(audioPath)) {
-        execFileSync("ffmpeg", [
+      const encodeSegment = async (segPage, segStartFrame, segEndFrame, segOutPath, ffThreads = 0) => {
+        const ffArgs = [
           "-y",
+          "-f",
+          "image2pipe",
+          "-vcodec",
+          "mjpeg",
+          "-framerate",
+          String(fps),
           "-i",
-          tmpSilent,
-          "-i",
-          path.resolve(audioPath),
+          "-",
+        ];
+        if (viewW % 2 !== 0 || viewH % 2 !== 0) {
+          ffArgs.push("-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2");
+        }
+        ffArgs.push(
           "-c:v",
-          "copy",
-          "-c:a",
-          "aac",
-          "-b:a",
-          "192k",
-          "-shortest",
-          "-movflags",
-          "+faststart",
-          absOut,
-        ], { stdio: "ignore" });
-        fs.unlinkSync(tmpSilent);
+          "libx264",
+          "-preset",
+          "fast",
+          "-crf",
+          "18",
+          "-pix_fmt",
+          "yuv420p",
+          "-video_track_timescale",
+          "60000",
+        );
+        if (ffThreads > 0) ffArgs.push("-threads", String(ffThreads));
+        ffArgs.push("-movflags", "+faststart", segOutPath);
+
+        await new Promise((resolve, reject) => {
+          const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
+          let errLog = "";
+          ff.stderr.on("data", (d) => (errLog += d.toString()));
+          ff.on("error", reject);
+          ff.on("close", (code) => {
+            if (code === 0) resolve();
+            else reject(new Error(`FFmpeg exited with code ${code}: ${errLog.slice(-500)}`));
+          });
+
+          (async () => {
+            try {
+              for (let f = segStartFrame; f < segEndFrame; f++) {
+                const t = startTime + f / fps;
+                await segPage.evaluate((sec) => window.seekTo(sec), t);
+                const buf = await segPage.screenshot({ type: "jpeg", quality: 92 });
+                if (!ff.stdin.write(buf)) {
+                  await new Promise((r) => ff.stdin.once("drain", r));
+                }
+              }
+              ff.stdin.end();
+            } catch (e) {
+              ff.kill("SIGKILL");
+              reject(e);
+            }
+          })();
+        });
+      };
+
+      if (numWorkers > 1 && totalFrames >= numWorkers * 60) {
+        const segDir = fs.mkdtempSync(path.join(os.tmpdir(), "explainer-seg-"));
+        try {
+          const baseLen = Math.floor(totalFrames / numWorkers);
+          const extra = totalFrames % numWorkers;
+          const ranges = [];
+          let cursor = 0;
+          for (let w = 0; w < numWorkers; w++) {
+            const len = baseLen + (w < extra ? 1 : 0);
+            ranges.push({ idx: w, startF: cursor, endF: cursor + len, path: path.join(segDir, `seg_${w}.mp4`) });
+            cursor += len;
+          }
+
+          await Promise.all(
+            ranges.map(async (seg) => {
+              if (seg.idx === 0) {
+                await encodeSegment(page, seg.startF, seg.endF, seg.path, 2);
+                return;
+              }
+              const wBrowser = await launchHeadlessBrowser();
+              try {
+                const wCtx = await wBrowser.newContext({
+                  viewport: { width: baseW, height: baseH },
+                  deviceScaleFactor: scale,
+                });
+                const wPage = await wCtx.newPage();
+                await wPage.goto(fullUrl, { waitUntil: "networkidle", timeout: 30000 });
+                await wPage.waitForFunction(
+                  () => window.READY === true && typeof window.seekTo === "function",
+                  null,
+                  { timeout: 15000 }
+                );
+                await encodeSegment(wPage, seg.startF, seg.endF, seg.path, 2);
+                await wCtx.close();
+              } finally {
+                await wBrowser.close();
+              }
+            })
+          );
+
+          const concatFile = path.join(segDir, "concat.txt");
+          fs.writeFileSync(
+            concatFile,
+            ranges.map((r) => `file '${r.path.replace(/'/g, "'\\''")}'`).join("\n") + "\n",
+            "utf-8"
+          );
+
+          if (audioPath && fs.existsSync(audioPath)) {
+            execFileSync(
+              "ffmpeg",
+              [
+                "-y",
+                "-f",
+                "concat",
+                "-safe",
+                "0",
+                "-i",
+                concatFile,
+                "-i",
+                path.resolve(audioPath),
+                "-c:v",
+                "copy",
+                "-c:a",
+                "aac",
+                "-b:a",
+                "192k",
+                "-shortest",
+                "-movflags",
+                "+faststart",
+                absOut,
+              ],
+              { stdio: "ignore" }
+            );
+          } else {
+            execFileSync(
+              "ffmpeg",
+              ["-y", "-f", "concat", "-safe", "0", "-i", concatFile, "-c:v", "copy", "-movflags", "+faststart", absOut],
+              { stdio: "ignore" }
+            );
+          }
+        } finally {
+          fs.rmSync(segDir, { recursive: true, force: true });
+        }
+      } else {
+        const tmpSilent = audioPath ? `${absOut}.silent.mp4` : absOut;
+        await encodeSegment(page, 0, totalFrames, tmpSilent, 0);
+
+        if (audioPath && fs.existsSync(audioPath)) {
+          execFileSync("ffmpeg", [
+            "-y",
+            "-i",
+            tmpSilent,
+            "-i",
+            path.resolve(audioPath),
+            "-c:v",
+            "copy",
+            "-c:a",
+            "aac",
+            "-b:a",
+            "192k",
+            "-shortest",
+            "-movflags",
+            "+faststart",
+            absOut,
+          ], { stdio: "ignore" });
+          fs.unlinkSync(tmpSilent);
+        }
       }
     }
 
@@ -254,7 +346,8 @@ Options:
   --webp-dur <sec>        Animated WebP duration (default: 5.0)
   --poster <path.webp>    Output static WebP poster path
   --poster-time <sec>     Timestamp for poster frame
-  --audio <path.wav>      Optional audio track to mux into MP4`);
+  --audio <path.wav>      Optional audio track to mux into MP4
+  --workers <1..6>        Parallel headless render workers (default: 1)`);
     process.exit(0);
   }
 
@@ -281,6 +374,7 @@ Options:
     outPoster,
     posterTime: getOpt("--poster-time") ? Number(getOpt("--poster-time")) : null,
     audioPath: getOpt("--audio"),
+    workers: Number(getOpt("--workers", "1")),
   })
     .then((res) => {
       console.log(JSON.stringify({ ok: true, id: res.meta.id, aspect: res.aspect, outMp4, outWebp, outPoster }));

@@ -8,34 +8,24 @@
 <body>
 <script type="module">
 import { ExplainerStage } from "/core/runtime/stage.js";
-import { clamp, lerp, smoothstep, spring, Easing, createRng, noise2D, withAlpha } from "/core/runtime/motion.js";
+import { clamp, lerp, spring, Easing, withAlpha } from "/core/runtime/motion.js";
 import { resolveScene, drawCutTransition } from "/core/runtime/cinema.js";
-
-const SANS = '"Noto Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
-const SERIF = '"Noto Serif", Georgia, "Times New Roman", serif';
-const MONO = '"Noto Sans Mono", Menlo, Consolas, monospace';
-
-const C = {
-  cream: "#FBF7F0",
-  creamWarm: "#F2EADF",
-  card: "#FFFFFF",
-  night: "#161D2F",
-  nightMid: "#222D45",
-  ink: "#1E293B",
-  slate: "#5B677A",
-  rule: "#DDD4C6",
-  coral: "#FF6B4A",
-  coralSoft: "#FFE7E0",
-  amber: "#FFB703",
-  amberSoft: "#FFF4CC",
-  teal: "#2A9D8F",
-  tealSoft: "#DFF4F0",
-  navy: "#263147",
-  ivory: "#FFFDF8",
-};
+import {
+  STORY_FONTS as F,
+  STORY_COLORS as C,
+  drawStoryBackdrop,
+  drawStoryEnvironment,
+  drawConfettiBurst,
+  drawGroundShadow,
+  drawStoryCharacter,
+  drawProp,
+  drawSpeechBubble,
+  drawStoryHeader,
+  drawStoryWordCaptions,
+} from "/core/runtime/story-kit.js";
 
 // ---------------------------------------------------------------------------
-// Reusable Character Definitions (Swap colors/hair/glasses for ANY story!)
+// Modular Character Cast (Swap colors/hair/glasses/apron for ANY story!)
 // ---------------------------------------------------------------------------
 
 const CHAR_MINH = {
@@ -61,7 +51,7 @@ const CHAR_LAN = {
 };
 
 // ---------------------------------------------------------------------------
-// Story Timeline (Synced to multi-speaker VieNeu-TTS cues)
+// 5-Act Interactive Story Timeline (Multi-speaker VieNeu-TTS cues)
 // ---------------------------------------------------------------------------
 
 const SCENES = [
@@ -113,22 +103,22 @@ const CAPTIONS = [
 ];
 
 const EVENTS = [
-  { t: 0.1, sfx: "pop", gain: 0.55 },
-  { t: 1.5, sfx: "click", gain: 0.42 },
-  { t: 3.55, sfx: "whoosh", gain: 0.62 },
-  { t: 4.9, sfx: "chime", gain: 0.65 },
-  { t: 7.1, sfx: "pop", gain: 0.55 },
-  { t: 10.15, sfx: "whoosh", gain: 0.65 },
-  { t: 11.2, sfx: "click", gain: 0.6 },
-  { t: 11.65, sfx: "pop", gain: 0.58 },
-  { t: 12.1, sfx: "pop", gain: 0.64 },
-  { t: 12.55, sfx: "sub_drop", gain: 0.68 },
-  { t: 14.4, sfx: "paper_flip", gain: 0.62 },
-  { t: 15.1, sfx: "data_tick", gain: 0.5 },
-  { t: 15.8, sfx: "data_tick", gain: 0.55 },
-  { t: 16.5, sfx: "chime", gain: 0.66 },
-  { t: 17.9, sfx: "whoosh", gain: 0.64 },
-  { t: 18.6, sfx: "chime", gain: 0.72 },
+  { t: 0.1, sfx: "pop", gain: 0.52 },
+  { t: 1.4, sfx: "click", gain: 0.42 },
+  { t: 3.55, sfx: "whoosh", gain: 0.6 },
+  { t: 4.85, sfx: "chime", gain: 0.62 },
+  { t: 7.1, sfx: "paper_flip", gain: 0.56 },
+  { t: 10.15, sfx: "whoosh", gain: 0.62 },
+  { t: 11.15, sfx: "click", gain: 0.58 },
+  { t: 11.6, sfx: "pop", gain: 0.58 },
+  { t: 12.05, sfx: "pop", gain: 0.62 },
+  { t: 12.5, sfx: "sub_drop", gain: 0.65 },
+  { t: 14.4, sfx: "paper_flip", gain: 0.6 },
+  { t: 15.1, sfx: "data_tick", gain: 0.48 },
+  { t: 15.8, sfx: "data_tick", gain: 0.52 },
+  { t: 16.5, sfx: "chime", gain: 0.64 },
+  { t: 17.9, sfx: "whoosh", gain: 0.6 },
+  { t: 18.65, sfx: "chime", gain: 0.72 },
 ];
 
 const stage = new ExplainerStage({
@@ -137,7 +127,7 @@ const stage = new ExplainerStage({
   aspect: "9:16",
   bg: C.cream,
   duration: 22,
-  fps: 30,
+  fps: 60,
   chapters: SCENES.map((s) => ({ start: s.start, end: s.end, title: s.title })),
   events: EVENTS,
   captions: CAPTIONS,
@@ -147,790 +137,62 @@ stage.meta.voice = "hai_dang";
 stage.meta.speed = 1.04;
 stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
 
-const SPARKS = (() => {
-  const rng = createRng("story-shorts-sparks-916");
-  return Array.from({ length: 28 }, () => ({
-    x: rng(),
-    y: rng(),
-    r: 2 + rng() * 4,
-    phase: rng() * Math.PI * 2,
-    speed: 0.014 + rng() * 0.024,
-  }));
-})();
-
 // ---------------------------------------------------------------------------
-// Reusable Story Backdrop & Props
-// ---------------------------------------------------------------------------
-
-function drawStoryBackdrop(st, t, dark) {
-  const { ctx, W, H } = st;
-  ctx.save();
-  ctx.fillStyle = dark ? C.night : C.cream;
-  ctx.fillRect(0, 0, W, H);
-
-  const rg = ctx.createRadialGradient(W * 0.5, H * 0.36, Math.min(W, H) * 0.08, W * 0.5, H * 0.48, Math.max(W, H) * 0.76);
-  if (dark) {
-    rg.addColorStop(0, "rgba(255, 183, 3, 0.14)");
-    rg.addColorStop(0.5, "rgba(34, 45, 69, 0.55)");
-    rg.addColorStop(1, "rgba(11, 15, 25, 0.96)");
-  } else {
-    rg.addColorStop(0, "rgba(255, 252, 245, 0.85)");
-    rg.addColorStop(0.65, "rgba(246, 238, 224, 0.35)");
-    rg.addColorStop(1, "rgba(218, 202, 178, 0.32)");
-  }
-  ctx.fillStyle = rg;
-  ctx.fillRect(0, 0, W, H);
-
-  // Subtle decorative background dots
-  for (const sp of SPARKS) {
-    const px = ((sp.x + Math.sin(t * 0.6 + sp.phase) * 0.02 + 1) % 1) * W;
-    const py = ((sp.y - t * sp.speed + 10) % 1) * H;
-    const pulse = 0.4 + 0.6 * Math.sin(t * 2.2 + sp.phase);
-    ctx.fillStyle = dark
-      ? withAlpha(C.amber, 0.25 * pulse)
-      : withAlpha(C.coral, 0.12 * pulse);
-    ctx.beginPath();
-    ctx.arc(px, py, sp.r, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  ctx.restore();
-}
-
-function drawGroundShadow(ctx, x, y, rx, ry, dark = false) {
-  ctx.save();
-  ctx.fillStyle = dark ? "rgba(0, 0, 0, 0.38)" : "rgba(30, 41, 59, 0.11)";
-  ctx.beginPath();
-  ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
-}
-
-/**
- * Modular 2D Articulated Story Character
- * Supports multiple archetypes, 6 expressions, blinking, lip-sync, and interactive gestures.
- */
-function drawStoryCharacter(ctx, charCfg, opts = {}) {
-  const {
-    x = 0,
-    y = 0,
-    scale = 1,
-    facing = 1, // 1 = right, -1 = left
-    mood = "calm", // calm | happy | worried | surprised | thoughtful | determined
-    pose = "idle", // idle | overwhelmed | offer | receive | push | walk | celebrate
-    speaking = false,
-    t = 0,
-  } = opts;
-
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(scale * facing, scale);
-
-  const bob = pose === "walk" ? Math.abs(Math.sin(t * 8.5)) * -9 : Math.sin(t * 2.6) * 2.6;
-  const tilt =
-    pose === "push"
-      ? 0.16
-      : pose === "overwhelmed"
-        ? Math.sin(t * 5.2) * 0.05
-        : pose === "celebrate"
-          ? Math.sin(t * 5.5) * 0.04
-          : Math.sin(t * 1.4) * 0.015;
-
-  // Legs
-  const stride = pose === "walk" ? Math.sin(t * 8.5) * 22 : 0;
-  ctx.strokeStyle = "#1E293B";
-  ctx.lineWidth = 14;
-  ctx.lineCap = "round";
-  ctx.beginPath();
-  ctx.moveTo(-18, 74 + bob * 0.4);
-  ctx.lineTo(-22 - stride * 0.6, 134);
-  ctx.moveTo(18, 74 + bob * 0.4);
-  ctx.lineTo(22 + stride * 0.6, 134);
-  ctx.stroke();
-
-  // Shoes
-  ctx.fillStyle = charCfg.accent;
-  ctx.beginPath();
-  ctx.ellipse(-18 - stride * 0.6, 138, 16, 8, 0, 0, Math.PI * 2);
-  ctx.ellipse(26 + stride * 0.6, 138, 16, 8, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.save();
-  ctx.translate(0, bob);
-  ctx.rotate(tilt);
-
-  // Back arm (behind torso)
-  ctx.strokeStyle = charCfg.shirt;
-  ctx.lineWidth = 15;
-  ctx.lineCap = "round";
-  ctx.lineJoin = "round";
-  let backHand = [36, 36];
-  if (pose === "overwhelmed") backHand = [-52, -48 + Math.sin(t * 7) * 6];
-  else if (pose === "offer") backHand = [72, 16];
-  else if (pose === "receive") backHand = [58, 22];
-  else if (pose === "push") backHand = [76, 6];
-  else if (pose === "celebrate") backHand = [-58, -58 + Math.sin(t * 7) * 7];
-  else if (pose === "walk") backHand = [-26 - stride * 0.5, 44];
-
-  ctx.beginPath();
-  ctx.moveTo(-22, 14);
-  ctx.quadraticCurveTo(backHand[0] * 0.45, backHand[1] * 0.55 + 16, backHand[0], backHand[1]);
-  ctx.stroke();
-  ctx.fillStyle = charCfg.skin;
-  ctx.beginPath();
-  ctx.arc(backHand[0], backHand[1], 10, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Torso (rounded sweater/jacket)
-  ctx.fillStyle = charCfg.shirt;
-  ctx.beginPath();
-  ctx.roundRect(-42, -6, 84, 88, [26, 26, 18, 18]);
-  ctx.fill();
-
-  // Collar detail
-  ctx.fillStyle = charCfg.collar;
-  ctx.beginPath();
-  ctx.moveTo(-16, -6);
-  ctx.lineTo(0, 18);
-  ctx.lineTo(16, -6);
-  ctx.closePath();
-  ctx.fill();
-
-  // Neck
-  ctx.fillStyle = charCfg.skin;
-  ctx.fillRect(-11, -24, 22, 22);
-
-  // Hair back layer for bob hairstyle
-  if (charCfg.hairStyle === "bob") {
-    ctx.fillStyle = charCfg.hair;
-    ctx.beginPath();
-    ctx.roundRect(-48, -94, 96, 86, [44, 44, 22, 22]);
-    ctx.fill();
-  }
-
-  // Head
-  ctx.fillStyle = charCfg.skin;
-  ctx.beginPath();
-  ctx.ellipse(0, -58, 40, 44, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Hair front crown
-  ctx.fillStyle = charCfg.hair;
-  if (charCfg.hairStyle === "bob") {
-    ctx.beginPath();
-    ctx.arc(0, -64, 43, Math.PI * 0.98, Math.PI * 2.02);
-    ctx.quadraticCurveTo(32, -78, 12, -74);
-    ctx.quadraticCurveTo(-14, -68, -42, -56);
-    ctx.closePath();
-    ctx.fill();
-  } else {
-    ctx.beginPath();
-    ctx.arc(0, -66, 42, Math.PI * 0.95, Math.PI * 2.05);
-    ctx.quadraticCurveTo(38, -86, 18, -80);
-    ctx.quadraticCurveTo(-6, -72, -38, -62);
-    ctx.closePath();
-    ctx.fill();
-    ctx.beginPath();
-    ctx.ellipse(2, -92, 37, 19, -0.06, Math.PI, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Subtle rosy cheeks
-  ctx.fillStyle = "rgba(255, 107, 74, 0.16)";
-  ctx.beginPath();
-  ctx.ellipse(-18, -46, 8, 5, 0, 0, Math.PI * 2);
-  ctx.ellipse(22, -46, 8, 5, 0, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Eyes (periodic deterministic blink every 3.4s)
-  const blinkCycle = (t + (charCfg.glasses ? 0.4 : 1.7)) % 3.4;
-  const isBlinking = blinkCycle > 3.24 && blinkCycle < 3.36;
-  ctx.fillStyle = "#161D2F";
-  ctx.strokeStyle = "#161D2F";
-  ctx.lineWidth = 2.6;
-  ctx.lineCap = "round";
-
-  const eyeY = -58;
-  const lx = -10;
-  const rx = 18;
-  if (isBlinking) {
-    ctx.beginPath();
-    ctx.moveTo(lx - 5, eyeY);
-    ctx.lineTo(lx + 5, eyeY);
-    ctx.moveTo(rx - 5, eyeY);
-    ctx.lineTo(rx + 5, eyeY);
-    ctx.stroke();
-  } else if (mood === "happy") {
-    ctx.beginPath();
-    ctx.arc(lx, eyeY + 2, 5.5, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(rx, eyeY + 2, 5.5, Math.PI * 1.1, Math.PI * 1.9);
-    ctx.stroke();
-  } else {
-    const rEye = mood === "surprised" ? 4.8 : 3.8;
-    ctx.beginPath();
-    ctx.arc(lx, eyeY, rEye, 0, Math.PI * 2);
-    ctx.arc(rx, eyeY, rEye, 0, Math.PI * 2);
-    ctx.fill();
-  }
-
-  // Eyebrows expressing mood
-  ctx.lineWidth = 2.6;
-  ctx.beginPath();
-  if (mood === "worried") {
-    ctx.moveTo(lx - 7, eyeY - 10);
-    ctx.lineTo(lx + 6, eyeY - 15);
-    ctx.moveTo(rx - 6, eyeY - 15);
-    ctx.lineTo(rx + 7, eyeY - 10);
-  } else if (mood === "determined") {
-    ctx.moveTo(lx - 7, eyeY - 14);
-    ctx.lineTo(lx + 6, eyeY - 10);
-    ctx.moveTo(rx - 6, eyeY - 10);
-    ctx.lineTo(rx + 7, eyeY - 14);
-  } else if (mood === "surprised") {
-    ctx.moveTo(lx - 6, eyeY - 17);
-    ctx.lineTo(lx + 6, eyeY - 17);
-    ctx.moveTo(rx - 6, eyeY - 17);
-    ctx.lineTo(rx + 6, eyeY - 17);
-  } else {
-    ctx.moveTo(lx - 6, eyeY - 13);
-    ctx.lineTo(lx + 6, eyeY - 13);
-    ctx.moveTo(rx - 6, eyeY - 13);
-    ctx.lineTo(rx + 6, eyeY - 13);
-  }
-  ctx.stroke();
-
-  // Optional glasses
-  if (charCfg.glasses) {
-    ctx.strokeStyle = "#334155";
-    ctx.lineWidth = 2.2;
-    ctx.beginPath();
-    ctx.arc(lx, eyeY, 11.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.arc(rx, eyeY, 11.5, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.beginPath();
-    ctx.moveTo(lx + 11.5, eyeY);
-    ctx.lineTo(rx - 11.5, eyeY);
-    ctx.stroke();
-  }
-
-  // Mouth (animated lip-sync when speaking)
-  const talkOpen = speaking ? Math.max(0, Math.sin(t * 18) * 0.5 + 0.5) * 6.5 : 0;
-  ctx.strokeStyle = "#5C3A2E";
-  ctx.fillStyle = "#5C3A2E";
-  ctx.lineWidth = 2.6;
-  if (speaking && talkOpen > 2.2) {
-    ctx.beginPath();
-    ctx.ellipse(4, -36, 7.5, talkOpen, 0, 0, Math.PI * 2);
-    ctx.fill();
-  } else if (mood === "worried") {
-    ctx.beginPath();
-    ctx.arc(4, -29, 9, Math.PI * 1.18, Math.PI * 1.82);
-    ctx.stroke();
-  } else if (mood === "surprised") {
-    ctx.beginPath();
-    ctx.arc(4, -35, 5.5, 0, Math.PI * 2);
-    ctx.stroke();
-  } else if (mood === "happy") {
-    ctx.beginPath();
-    ctx.arc(4, -41, 11, 0.12 * Math.PI, 0.88 * Math.PI);
-    ctx.stroke();
-  } else {
-    ctx.beginPath();
-    ctx.arc(4, -40, 9, 0.18 * Math.PI, 0.82 * Math.PI);
-    ctx.stroke();
-  }
-
-  // Front arm (interactive gesture!)
-  ctx.strokeStyle = charCfg.shirt;
-  ctx.lineWidth = 15;
-  ctx.lineCap = "round";
-  let frontHand = [26, 46];
-  if (pose === "overwhelmed") frontHand = [54, -46 + Math.cos(t * 7) * 6];
-  else if (pose === "offer") frontHand = [82, 4];
-  else if (pose === "receive") frontHand = [68, 10];
-  else if (pose === "push") frontHand = [88, -2];
-  else if (pose === "celebrate") frontHand = [60, -56 + Math.cos(t * 7) * 7];
-  else if (pose === "walk") frontHand = [34 + stride * 0.5, 38];
-
-  ctx.beginPath();
-  ctx.moveTo(22, 16);
-  ctx.quadraticCurveTo(frontHand[0] * 0.55 + 8, frontHand[1] * 0.5 + 18, frontHand[0], frontHand[1]);
-  ctx.stroke();
-  ctx.fillStyle = charCfg.skin;
-  ctx.beginPath();
-  ctx.arc(frontHand[0], frontHand[1], 10.5, 0, Math.PI * 2);
-  ctx.fill();
-
-  ctx.restore();
-  ctx.restore();
-}
-
-/**
- * Interactive speech bubble popping next to a character.
- */
-function drawSpeechBubble(st, text, x, y, opts = {}) {
-  const {
-    bg = C.card,
-    border = C.navy,
-    color = C.ink,
-    tailSide = "left", // left | right | bottom
-    alpha = 1,
-    size = 24,
-  } = opts;
-  if (alpha < 0.04) return;
-  const ctx = st.ctx;
-  ctx.save();
-  ctx.globalAlpha = alpha;
-  ctx.font = `800 ${size}px ${SANS}`;
-  const tw = ctx.measureText(text).width;
-  const w = tw + 44;
-  const h = size + 28;
-  const bx = x - w * 0.5;
-  const by = y - h * 0.5;
-
-  ctx.shadowColor = "rgba(22, 29, 47, 0.12)";
-  ctx.shadowBlur = 18;
-  ctx.shadowOffsetY = 6;
-  ctx.fillStyle = bg;
-  ctx.beginPath();
-  ctx.roundRect(bx, by, w, h, 16);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-  ctx.strokeStyle = border;
-  ctx.lineWidth = 2.5;
-  ctx.stroke();
-
-  // Bubble pointer tail
-  ctx.fillStyle = bg;
-  ctx.beginPath();
-  if (tailSide === "left") {
-    ctx.moveTo(bx + 26, by + h - 2);
-    ctx.lineTo(bx + 14, by + h + 16);
-    ctx.lineTo(bx + 44, by + h - 2);
-  } else {
-    ctx.moveTo(bx + w - 44, by + h - 2);
-    ctx.lineTo(bx + w - 14, by + h + 16);
-    ctx.lineTo(bx + w - 26, by + h - 2);
-  }
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
-  ctx.restore();
-
-  st.drawText(text, x, y, {
-    size,
-    weight: 800,
-    family: SANS,
-    color,
-    align: "center",
-    baseline: "middle",
-    alpha,
-    role: "bubble",
-  });
-}
-
-function drawGlowingTimer(ctx, cx, cy, r, t) {
-  ctx.save();
-  ctx.translate(cx, cy);
-  const pulse = 1 + Math.sin(t * 6) * 0.05;
-  ctx.scale(pulse, pulse);
-
-  // Warm radial halo
-  const halo = ctx.createRadialGradient(0, 0, r * 0.3, 0, 0, r * 1.9);
-  halo.addColorStop(0, "rgba(255, 183, 3, 0.55)");
-  halo.addColorStop(1, "rgba(255, 183, 3, 0)");
-  ctx.fillStyle = halo;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 1.9, 0, Math.PI * 2);
-  ctx.fill();
-
-  // Stopwatch bezel
-  ctx.fillStyle = C.night;
-  ctx.strokeStyle = C.amber;
-  ctx.lineWidth = 5;
-  ctx.beginPath();
-  ctx.arc(0, 0, r, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.stroke();
-
-  // Top crown button
-  ctx.fillStyle = C.amber;
-  ctx.fillRect(-10, -r - 12, 20, 10);
-
-  // 2-minute glowing arc
-  ctx.strokeStyle = C.coral;
-  ctx.lineWidth = 6;
-  ctx.beginPath();
-  ctx.arc(0, 0, r * 0.72, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 1.45);
-  ctx.stroke();
-
-  // Crisp "2:00" label inside timer
-  ctx.fillStyle = C.ivory;
-  ctx.font = `900 ${Math.round(r * 0.56)}px ${MONO}`;
-  ctx.textAlign = "center";
-  ctx.textBaseline = "middle";
-  ctx.fillText("2:00", 0, 2);
-  ctx.restore();
-}
-
-// ---------------------------------------------------------------------------
-// Elevated Large Word-by-Word Karaoke Captions (Short Auto-Chunked Pages, No Speaker Tag)
-// ---------------------------------------------------------------------------
-
-const isPunctOnlyToken = (w) => /^[^\p{L}\p{N}]+$/u.test(w);
-
-/**
- * Splits a full caption sentence into short, natural 3–7 word visual pages:
- * 1) First breaks cleanly along natural punctuation/clause boundaries (. ! ? , ; : —)
- *    so commas and phrase endings are NEVER stranded on the next page.
- * 2) Any clause longer than maxWords (default 7) is split evenly into balanced chunks.
- */
-function splitWordsIntoShortPages(words, maxWords = 7) {
-  // 1. Group indices into natural clauses by punctuation & standalone dashes
-  const clauses = [];
-  let cur = [];
-  for (let i = 0; i < words.length; i++) {
-    const w = words[i];
-    if (isPunctOnlyToken(w)) {
-      if (cur.length > 0) {
-        clauses.push(cur);
-        cur = [];
-      }
-      continue;
-    }
-    cur.push(i);
-    if (/[.!?,;:…]$/.test(w)) {
-      clauses.push(cur);
-      cur = [];
-    }
-  }
-  if (cur.length > 0) clauses.push(cur);
-
-  // 2. Balance long clauses (> maxWords) evenly into short pages
-  const pages = [];
-  for (const clause of clauses) {
-    if (clause.length <= maxWords) {
-      pages.push(clause);
-    } else {
-      const numParts = Math.ceil(clause.length / Math.max(4, maxWords - 1));
-      const baseLen = Math.floor(clause.length / numParts);
-      const extra = clause.length % numParts;
-      let offset = 0;
-      for (let p = 0; p < numParts; p++) {
-        const len = baseLen + (p < extra ? 1 : 0);
-        pages.push(clause.slice(offset, offset + len));
-        offset += len;
-      }
-    }
-  }
-  return pages.length ? pages : [words.map((_, i) => i)];
-}
-
-function layoutBalancedPageLines(ctx, words, pageIndices, fontSpec, maxW, wordGap) {
-  ctx.save();
-  ctx.font = fontSpec;
-  const widths = pageIndices.map((i) => ctx.measureText(words[i]).width);
-  const fullW = widths.reduce((a, b) => a + b, 0) + wordGap * Math.max(0, pageIndices.length - 1);
-  ctx.restore();
-
-  if (fullW <= maxW || pageIndices.length <= 2) {
-    return [{ indices: pageIndices, widths, lineW: fullW }];
-  }
-
-  let bestSplit = Math.ceil(pageIndices.length / 2);
-  let bestScore = Infinity;
-  for (let s = 1; s < pageIndices.length; s++) {
-    const w1 = widths.slice(0, s).reduce((a, b) => a + b, 0) + wordGap * (s - 1);
-    const w2 = widths.slice(s).reduce((a, b) => a + b, 0) + wordGap * (pageIndices.length - s - 1);
-    const overflow = Math.max(0, w1 - maxW) * 4 + Math.max(0, w2 - maxW) * 4;
-    const score = Math.abs(w1 - w2) + overflow;
-    if (score < bestScore) {
-      bestScore = score;
-      bestSplit = s;
-    }
-  }
-
-  const l1Idx = pageIndices.slice(0, bestSplit);
-  const l2Idx = pageIndices.slice(bestSplit);
-  const l1Widths = widths.slice(0, bestSplit);
-  const l2Widths = widths.slice(bestSplit);
-  const l1W = l1Widths.reduce((a, b) => a + b, 0) + wordGap * Math.max(0, l1Idx.length - 1);
-  const l2W = l2Widths.reduce((a, b) => a + b, 0) + wordGap * Math.max(0, l2Idx.length - 1);
-
-  return [
-    { indices: l1Idx, widths: l1Widths, lineW: l1W },
-    { indices: l2Idx, widths: l2Widths, lineW: l2W },
-  ];
-}
-
-function resolveActiveWord(t, cue, words) {
-  if (Array.isArray(cue.words) && cue.words.length === words.length) {
-    let idx = 0;
-    for (let i = 0; i < cue.words.length; i++) {
-      if (t >= cue.words[i].start) idx = i;
-    }
-    const wDur = Math.max(0.08, cue.words[idx].end - cue.words[idx].start);
-    const localP = clamp((t - cue.words[idx].start) / wDur, 0, 1);
-    return { activeIdx: idx, localP };
-  }
-
-  const weights = words.map((w) => {
-    if (isPunctOnlyToken(w)) return 0.2;
-    let wt = Math.max(2.2, w.replace(/[.,!?;:—–"“”]/g, "").length * 0.9 + 1.4);
-    if (/[.,;:]/.test(w)) wt += 2.6;
-    if (/[!?—]/.test(w)) wt += 3.8;
-    return wt;
-  });
-  const totalW = weights.reduce((a, b) => a + b, 0);
-  const cueDur = Math.max(0.2, cue.end - cue.start);
-  const elapsed = clamp(t - cue.start, 0, cueDur);
-  const target = (elapsed / cueDur) * totalW;
-
-  let acc = 0;
-  let chosen = 0;
-  let localP = 0;
-  for (let i = 0; i < words.length; i++) {
-    const nextAcc = acc + weights[i];
-    if (target <= nextAcc || i === words.length - 1) {
-      chosen = i;
-      localP = clamp((target - acc) / Math.max(0.01, weights[i]), 0, 1);
-      break;
-    }
-    acc = nextAcc;
-  }
-  if (isPunctOnlyToken(words[chosen])) {
-    if (chosen + 1 < words.length && !isPunctOnlyToken(words[chosen + 1])) chosen++;
-    else if (chosen > 0) chosen--;
-  }
-  return { activeIdx: chosen, localP };
-}
-
-function drawStoryWordCaptions(st, t, cues) {
-  if (typeof window !== "undefined" && window.location && window.location.search.includes("nocap=1")) return;
-  const active = cues.find((c) => t >= c.start && t < c.end);
-  if (!active) return;
-
-  const words = String(active.text || "").trim().split(/\s+/).filter(Boolean);
-  if (!words.length) return;
-
-  const { ctx, W, H, safe, isPortrait } = st;
-  const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.14, 0, 1));
-  const exit = Easing.easeOutCubic(clamp((active.end - t) / 0.12, 0, 1));
-  const alpha = Math.min(enter, exit);
-  const lift = lerp(10, 0, enter);
-
-  const { activeIdx, localP } = resolveActiveWord(t, active, words);
-  const pages = splitWordsIntoShortPages(words, isPortrait ? 7 : 8);
-  const currentPage = pages.find((pg) => pg.includes(activeIdx)) || pages[0];
-
-  // Elevated position + larger bold typography for effortless mobile reading
-  const centerY = isPortrait ? H - 430 : H - 154;
-  const baseSize = isPortrait ? 56 : 46;
-  const maxBoxW = isPortrait ? safe.w - 12 : Math.min(1320, safe.w - 60);
-  const innerWrapW = maxBoxW - 84;
-  const baseGap = Math.round(baseSize * 0.42);
-
-  let fontSize = baseSize;
-  let wordGap = baseGap;
-  let lines = layoutBalancedPageLines(ctx, words, currentPage, `900 ${fontSize}px ${SANS}`, innerWrapW, wordGap);
-  let widest = Math.max(...lines.map((l) => l.lineW));
-  if (widest > innerWrapW) {
-    const ratio = innerWrapW / widest;
-    fontSize = Math.max(32, Math.floor(fontSize * ratio));
-    wordGap = Math.max(12, Math.floor(wordGap * ratio));
-    lines = layoutBalancedPageLines(ctx, words, currentPage, `900 ${fontSize}px ${SANS}`, innerWrapW, wordGap);
-    widest = Math.max(...lines.map((l) => l.lineW));
-  }
-
-  const lineGap = Math.round(fontSize * 0.44);
-  const padX = 42;
-  const padY = 28;
-  const boxW = Math.min(maxBoxW, widest + padX * 2 + 24);
-  const boxH = lines.length * fontSize + (lines.length - 1) * lineGap + padY * 2;
-  const boxX = W * 0.5 - boxW * 0.5;
-  const boxY = centerY - boxH * 0.5 + lift;
-
-  const wordPop = spring(clamp(localP * 4.8, 0, 4), 18, 0.72);
-
-  ctx.save();
-  ctx.globalAlpha = alpha;
-
-  // Clean frosted dark-glass caption card (zero speaker badge clutter)
-  ctx.shadowColor = "rgba(10, 15, 28, 0.36)";
-  ctx.shadowBlur = 30;
-  ctx.shadowOffsetY = 10;
-  ctx.fillStyle = "rgba(22, 29, 47, 0.88)";
-  ctx.beginPath();
-  ctx.roundRect(boxX, boxY, boxW, boxH, 24);
-  ctx.fill();
-  ctx.shadowColor = "transparent";
-
-  ctx.strokeStyle = withAlpha(C.amber, 0.42);
-  ctx.lineWidth = 2.2;
-  ctx.stroke();
-
-  ctx.font = `900 ${fontSize}px ${SANS}`;
-  ctx.textBaseline = "middle";
-
-  lines.forEach((line, lIdx) => {
-    const lineY = boxY + padY + fontSize * 0.5 + lIdx * (fontSize + lineGap);
-    let cursorX = W * 0.5 - line.lineW * 0.5;
-
-    line.indices.forEach((wi, pos) => {
-      const wText = words[wi];
-      const ww = line.widths[pos];
-      const wcx = cursorX + ww * 0.5;
-
-      if (wi === activeIdx) {
-        const sc = 1 + 0.07 * clamp(wordPop, 0, 1.1);
-        const wLift = -4 * clamp(wordPop, 0, 1);
-        const pillW = ww + 18;
-        const pillH = fontSize + 18;
-
-        ctx.save();
-        ctx.translate(wcx, lineY + wLift);
-        ctx.scale(sc, sc);
-        const grad = ctx.createLinearGradient(-pillW * 0.5, -pillH * 0.5, pillW * 0.5, pillH * 0.5);
-        grad.addColorStop(0, C.amber);
-        grad.addColorStop(1, "#FF9F1C");
-        ctx.shadowColor = "rgba(255, 183, 3, 0.48)";
-        ctx.shadowBlur = 16;
-        ctx.fillStyle = grad;
-        ctx.beginPath();
-        ctx.roundRect(-pillW * 0.5, -pillH * 0.5, pillW, pillH, 12);
-        ctx.fill();
-        ctx.shadowColor = "transparent";
-
-        ctx.fillStyle = C.night;
-        ctx.textAlign = "center";
-        ctx.fillText(wText, 0, 1);
-        ctx.restore();
-      } else {
-        ctx.fillStyle = wi < activeIdx ? C.ivory : "rgba(255, 253, 248, 0.46)";
-        ctx.textAlign = "left";
-        ctx.fillText(wText, cursorX, lineY);
-      }
-
-      cursorX += ww + wordGap;
-    });
-  });
-
-  ctx.restore();
-
-  if (alpha >= 0.25) {
-    st.frameTexts.push({
-      text: currentPage.map((i) => words[i]).join(" ").slice(0, 64),
-      role: "caption",
-      x0: Math.round(boxX),
-      y0: Math.round(boxY),
-      x1: Math.round(boxX + boxW),
-      y1: Math.round(boxY + boxH),
-      alpha: Number(alpha.toFixed(2)),
-    });
-  }
-}
-
-// ---------------------------------------------------------------------------
-// Clean Top Story Title (No "CHUYỆN NGẮN 01/05" badge clutter)
-// ---------------------------------------------------------------------------
-
-function drawStoryHeader(st, lt, title, dark = false) {
-  const { ctx, W, safe, isPortrait } = st;
-  const p = Easing.easeOutCubic(clamp(lt / 0.35, 0, 1));
-  const titleY = isPortrait ? 196 : 98;
-
-  st.drawText(title, W * 0.5, titleY + lerp(12, 0, p), {
-    size: isPortrait ? 56 : 48,
-    weight: 900,
-    family: SERIF,
-    color: dark ? C.ivory : C.ink,
-    align: "center",
-    baseline: "middle",
-    maxWidth: safe.w - 24,
-    alpha: p,
-  });
-
-  // Clean subtle accent bar underneath title
-  const barW = (isPortrait ? 110 : 96) * p;
-  ctx.save();
-  ctx.globalAlpha = p;
-  ctx.fillStyle = dark ? C.amber : C.coral;
-  ctx.beginPath();
-  ctx.roundRect(W * 0.5 - barW * 0.5, titleY + (isPortrait ? 48 : 40), barW, 5, 3);
-  ctx.fill();
-  ctx.restore();
-}
-
-// ---------------------------------------------------------------------------
-// ACT 1: Overwhelmed by Big Tasks (0.0 – 3.55s)
+// ACT 1: Living Room — Slumped on Sofa Facing Real Physical Tasks (0.0 – 3.55s)
 // ---------------------------------------------------------------------------
 
 function drawAct1Overwhelm(st, lt, t) {
-  const { ctx, W, safe, isPortrait } = st;
+  const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1170 : 725;
+  drawStoryEnvironment(st, { kind: "room", groundY, t, windowTime: "day" });
   drawStoryHeader(st, lt, "ÁP LỰC TỪ NHỮNG VIỆC LỚN", false);
 
-  const groundY = isPortrait ? 1170 : 720;
-  const charX = isPortrait ? W * 0.31 : W * 0.35;
-  const stackX = isPortrait ? W * 0.71 : W * 0.65;
-  const charScale = isPortrait ? 1.62 : 1.38;
+  const sofaX = isPortrait ? W * 0.29 : W * 0.33;
+  const deskX = isPortrait ? W * 0.72 : W * 0.67;
+  const charScale = isPortrait ? 1.44 : 1.24;
 
-  drawGroundShadow(ctx, charX, groundY, 95, 18);
-  drawGroundShadow(ctx, stackX, groundY, 130, 20);
+  drawGroundShadow(ctx, sofaX, groundY, isPortrait ? 155 : 140, 18);
+  drawGroundShadow(ctx, deskX, groundY, isPortrait ? 155 : 145, 18);
 
-  // Towering wobbling stack of giant tasks
-  const tasks = [
-    { label: "Học ngoại ngữ 2 giờ", color: "#334155", w: isPortrait ? 310 : 340 },
-    { label: "Chạy bộ 5 km", color: "#475569", w: isPortrait ? 290 : 320 },
-    { label: "Đọc sách 100 trang", color: C.coral, w: isPortrait ? 300 : 330 },
-  ];
-  const boxH = isPortrait ? 104 : 84;
+  // Cozy sofa on the left + wooden desk on the right
+  drawProp(ctx, "sofa", sofaX, groundY - (isPortrait ? 78 : 66), { scale: isPortrait ? 1.02 : 0.9, t });
+  drawProp(ctx, "desk", deskX, groundY - (isPortrait ? 132 : 112), { scale: isPortrait ? 1.0 : 0.88, t });
 
-  tasks.forEach((tk, idx) => {
-    const dropP = spring(clamp((lt - idx * 0.25) * 1.8, 0, 5), 14, 0.78);
-    const wob = Math.sin(t * 3.8 + idx * 1.1) * (2.5 + idx * 2.2);
-    const bx = stackX - tk.w * 0.5 + wob;
-    const targetY = groundY - 22 - (idx + 1) * (boxH + 10);
-    const by = lerp(targetY - 90, targetY, clamp(dropP, 0, 1.04));
+  // Real physical tasks piling up on the desk (NO text boxes!)
+  const deskTopY = groundY - (isPortrait ? 148 : 126);
+  const drop1 = spring(clamp(lt * 2.0, 0, 5), 14, 0.8);
+  const drop2 = spring(clamp((lt - 0.35) * 2.0, 0, 5), 14, 0.8);
+  const drop3 = spring(clamp((lt - 0.7) * 2.0, 0, 5), 14, 0.8);
 
-    ctx.save();
-    ctx.translate(bx + tk.w * 0.5, by + boxH * 0.5);
-    ctx.rotate(wob * 0.006);
-    ctx.fillStyle = tk.color;
-    ctx.beginPath();
-    ctx.roundRect(-tk.w * 0.5, -boxH * 0.5, tk.w, boxH, 14);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(255,255,255,0.22)";
-    ctx.lineWidth = 2;
-    ctx.stroke();
-    ctx.restore();
-
-    st.drawText(tk.label, bx + tk.w * 0.5, by + boxH * 0.5, {
-      size: isPortrait ? 25 : 23,
-      weight: 800,
-      family: SANS,
-      color: C.ivory,
-      align: "center",
-      baseline: "middle",
-      maxWidth: tk.w - 30,
-    });
+  drawProp(ctx, "book_stack", deskX - (isPortrait ? 68 : 60), lerp(deskTopY - 120, deskTopY - 34, clamp(drop1, 0, 1.04)), {
+    scale: isPortrait ? 0.96 : 0.84,
+    t,
+  });
+  drawProp(ctx, "laptop", deskX + (isPortrait ? 58 : 54), lerp(deskTopY - 120, deskTopY - 36, clamp(drop2, 0, 1.04)), {
+    scale: isPortrait ? 0.92 : 0.82,
+    t,
+  });
+  drawProp(ctx, "coffee_mug", deskX - (isPortrait ? 8 : 6), deskTopY - 22, { scale: 0.72, t });
+  drawProp(ctx, "sneakers", deskX - 10, lerp(groundY - 70, groundY - 18, clamp(drop3, 0, 1.04)), {
+    scale: isPortrait ? 0.95 : 0.84,
+    t,
   });
 
-  // Character Minh reacting overwhelmed
-  drawStoryCharacter(ctx, CHAR_MINH, {
-    x: charX,
+  // Minh slumping exhausted on the sofa, eyes glancing anxiously at the cluttered desk
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
+    x: sofaX - 10,
     y: groundY - 138 * charScale,
     scale: charScale,
     facing: 1,
     mood: "worried",
-    pose: "overwhelmed",
+    pose: lt < 1.1 ? "slump" : "overwhelmed",
     speaking: lt > 0.2 && lt < 3.1,
+    lookAt: { x: deskX, y: deskTopY - 40 },
+    reaction: lt > 1.2 ? "sigh" : "sweat",
     t,
   });
 
-  drawSpeechBubble(st, "Nhiều quá...", charX + (isPortrait ? 30 : 10), groundY - (isPortrait ? 490 : 395), {
+  drawSpeechBubble(st, "Nhiều việc quá...", minh.headTop.x + (isPortrait ? 56 : 36), minh.headTop.y - 68, {
     bg: C.card,
     border: C.coral,
     color: C.coral,
@@ -941,31 +203,46 @@ function drawAct1Overwhelm(st, lt, t) {
 }
 
 // ---------------------------------------------------------------------------
-// ACT 2: Two-Character Interaction — Passing the 2-Minute Timer (3.55 – 10.15s)
+// ACT 2: Live Character-to-Character & Prop Interaction (3.55 – 10.15s)
 // ---------------------------------------------------------------------------
 
 function drawAct2Interact(st, lt, t) {
   const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1170 : 725;
+  drawStoryEnvironment(st, { kind: "room", groundY, t, windowTime: "day" });
   drawStoryHeader(st, lt, "QUY TẮC 2 PHÚT BẮT ĐẦU", false);
 
-  const groundY = isPortrait ? 1170 : 720;
-  const charScale = isPortrait ? 1.62 : 1.4;
+  const charScale = isPortrait ? 1.54 : 1.32;
   const minhX = isPortrait ? W * 0.28 : W * 0.34;
   const lanTargetX = isPortrait ? W * 0.72 : W * 0.66;
-  const lanEnter = Easing.easeOutCubic(clamp(lt / 0.65, 0, 1));
-  const lanX = lerp(W + 180, lanTargetX, lanEnter);
+  const lanEnter = Easing.easeOutCubic(clamp(lt / 0.75, 0, 1));
+  const lanX = lerp(W + 170, lanTargetX, lanEnter);
 
-  drawGroundShadow(ctx, minhX, groundY, 92, 18);
-  drawGroundShadow(ctx, lanX, groundY, 92, 18);
+  drawGroundShadow(ctx, minhX, groundY, 90, 17);
+  drawGroundShadow(ctx, lanX, groundY, 90, 17);
 
-  // Interactive prop transfer from Lan (right) -> Minh (left) between lt=1.2s..2.5s
-  const passP = Easing.easeInOutCubic(clamp((lt - 1.2) / 1.25, 0, 1));
-  const caught = passP > 0.82;
-  const minhMood = caught ? (lt > 3.6 ? "happy" : "surprised") : "worried";
-  const minhPose = caught ? "receive" : "idle";
-  const lanPose = passP > 0.1 && passP < 0.9 ? "offer" : "idle";
+  // Phases:
+  // 0.0..1.35s: Lan walks in & taps/encourages Minh
+  // 1.35..2.8s: Lan passes glowing 2:00 stopwatch from her exact frontHand -> Minh's frontHand
+  // 3.4..6.6s: Minh opens & reads a real flipping book in his hands while sneakers + sprout appear!
+  const passP = Easing.easeInOutCubic(clamp((lt - 1.3) / 1.25, 0, 1));
+  const caught = passP > 0.84;
+  const readPhase = lt >= 3.45;
 
-  drawStoryCharacter(ctx, CHAR_MINH, {
+  const minhMood = readPhase ? "happy" : caught ? "surprised" : "worried";
+  const minhPose = readPhase ? "hold" : caught ? "receive" : "idle";
+  const lanPose =
+    lanEnter < 0.95
+      ? "walk"
+      : readPhase
+        ? "point"
+        : passP > 0.08 && passP < 0.92
+          ? "offer"
+          : lt < 1.3
+            ? "pat"
+            : "idle";
+
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
     x: minhX,
     y: groundY - 138 * charScale,
     scale: charScale,
@@ -973,10 +250,12 @@ function drawAct2Interact(st, lt, t) {
     mood: minhMood,
     pose: minhPose,
     speaking: lt > 3.6 && lt < 6.4,
+    lookAt: readPhase ? { x: minhX + 120, y: groundY - 160 } : { x: lanX, y: groundY - 260 },
+    reaction: caught && !readPhase ? "idea" : null,
     t,
   });
 
-  drawStoryCharacter(ctx, CHAR_LAN, {
+  const lan = drawStoryCharacter(ctx, CHAR_LAN, {
     x: lanX,
     y: groundY - 138 * charScale,
     scale: charScale,
@@ -984,86 +263,104 @@ function drawAct2Interact(st, lt, t) {
     mood: "happy",
     pose: lanPose,
     speaking: lt > 0.15 && lt < 3.3,
+    lookAt: { x: minhX, y: groundY - 260 },
     t,
   });
 
-  // Glowing 2:00 timer arcing between hands!
-  const startTimerX = lanX - (isPortrait ? 128 : 112);
-  const endTimerX = minhX + (isPortrait ? 126 : 110);
-  const timerX = lerp(startTimerX, endTimerX, passP);
-  const arcLift = Math.sin(passP * Math.PI) * (isPortrait ? 130 : 95);
-  const timerY = groundY - (isPortrait ? 236 : 196) - arcLift;
-  if (lanEnter > 0.45) {
-    drawGlowingTimer(ctx, timerX, timerY, isPortrait ? 52 : 44, t);
+  // Hand-to-hand glowing 2:00 stopwatch arc (attached directly to exact world hand anchors!)
+  if (!readPhase && lanEnter > 0.4) {
+    const timerX = lerp(lan.frontHand.x, minh.frontHand.x, passP);
+    const arcLift = Math.sin(passP * Math.PI) * (isPortrait ? 120 : 88);
+    const timerY = lerp(lan.frontHand.y, minh.frontHand.y, passP) - arcLift;
+    drawProp(ctx, "stopwatch", timerX, timerY, { scale: isPortrait ? 1.0 : 0.86, t, progress: 0.72, label: "2:00" });
   }
 
-  // Interactive alternating speech bubbles
-  if (lt < 3.45) {
-    drawSpeechBubble(st, "Thử 2 phút thôi!", lanX - (isPortrait ? 20 : 10), groundY - (isPortrait ? 510 : 410), {
+  // Real physical props when Minh says "mở một trang sách, hay đi bộ đúng hai phút đầu tiên"
+  if (readPhase) {
+    const propPop = spring(clamp((lt - 3.45) * 2.2, 0, 5), 14, 0.78);
+    // Real flipping open book held directly in Minh's hands!
+    drawProp(ctx, "open_book", minh.frontHand.x + 18, minh.frontHand.y - 8, {
+      scale: (isPortrait ? 1.05 : 0.9) * clamp(propPop, 0.2, 1.05),
+      t,
+    });
+
+    // Floating 2:00 timer glowing cleanly above both heads + active running sneakers on the floor
+    drawProp(ctx, "stopwatch", W * 0.5, groundY - (isPortrait ? 560 : 445), {
+      scale: (isPortrait ? 0.92 : 0.78) * clamp(propPop, 0.2, 1.04),
+      t,
+      progress: 0.85,
+      label: "2:00",
+    });
+
+    const walkPop = spring(clamp((lt - 4.7) * 2.2, 0, 5), 14, 0.78);
+    if (lt > 4.65) {
+      drawProp(ctx, "sneakers", W * 0.5, groundY - 22, {
+        scale: (isPortrait ? 1.1 : 0.95) * clamp(walkPop, 0.2, 1.05),
+        t,
+      });
+    }
+  }
+
+  // Alternating speech bubbles anchored to speaker heads
+  if (lt < 3.4) {
+    drawSpeechBubble(st, "Thử 2 phút thôi!", lan.headTop.x - 16, lan.headTop.y - 68, {
       bg: C.tealSoft,
       border: C.teal,
       color: C.navy,
       tailSide: "right",
-      alpha: Easing.easeOutCubic(clamp((lt - 0.45) / 0.35, 0, 1)),
-      size: isPortrait ? 27 : 24,
+      alpha: Easing.easeOutCubic(clamp((lt - 0.5) / 0.35, 0, 1)),
+      size: isPortrait ? 27 : 23,
     });
   } else {
-    drawSpeechBubble(st, "À! Mở 1 trang sách!", minhX + (isPortrait ? 28 : 16), groundY - (isPortrait ? 510 : 410), {
+    drawSpeechBubble(st, "Mở 1 trang sách ngay!", minh.headTop.x + 36, minh.headTop.y - 68, {
       bg: C.amberSoft,
       border: C.amber,
       color: C.navy,
       tailSide: "left",
       alpha: Easing.easeOutCubic(clamp((lt - 3.65) / 0.35, 0, 1)),
-      size: isPortrait ? 27 : 24,
+      size: isPortrait ? 26 : 22,
     });
   }
 }
 
 // ---------------------------------------------------------------------------
-// ACT 3: Pushing the First Domino (10.15 – 14.4s)
+// ACT 3: Pushing First Domino + Shattering Mental Inertia (10.15 – 14.4s)
 // ---------------------------------------------------------------------------
 
 function drawAct3Domino(st, lt, t) {
   const { ctx, W, safe, isPortrait } = st;
+  const groundY = isPortrait ? 1170 : 725;
+  drawStoryEnvironment(st, { kind: "night_stage", groundY, t });
   drawStoryHeader(st, lt, "PHÁ VỠ SỨC Ì TRONG ĐẦU", true);
 
-  const groundY = isPortrait ? 1170 : 720;
-  const charScale = isPortrait ? 1.54 : 1.36;
-  const pushMove = Easing.easeOutCubic(clamp((lt - 0.65) / 0.45, 0, 1));
-  const minhX = lerp(safe.left + (isPortrait ? 110 : 210), safe.left + (isPortrait ? 158 : 268), pushMove);
+  const charScale = isPortrait ? 1.44 : 1.28;
+  const pushMove = Easing.easeOutCubic(clamp((lt - 0.6) / 0.45, 0, 1));
+  const minhX = lerp(safe.left + (isPortrait ? 118 : 220), safe.left + (isPortrait ? 168 : 276), pushMove);
 
-  // Subtle floor horizon glow
-  ctx.save();
-  ctx.strokeStyle = withAlpha(C.amber, 0.35);
-  ctx.lineWidth = 2.5;
-  ctx.beginPath();
-  ctx.moveTo(safe.left, groundY);
-  ctx.lineTo(safe.right, groundY);
-  ctx.stroke();
-  ctx.restore();
+  drawGroundShadow(ctx, minhX, groundY, 84, 16, true);
 
-  drawGroundShadow(ctx, minhX, groundY, 85, 16, true);
-
-  drawStoryCharacter(ctx, CHAR_MINH, {
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
     x: minhX,
     y: groundY - 138 * charScale,
     scale: charScale,
     facing: 1,
-    mood: "determined",
-    pose: lt > 0.55 ? "push" : "idle",
+    mood: lt > 2.3 ? "happy" : "determined",
+    pose: lt > 2.5 ? "celebrate" : lt > 0.55 ? "push" : "idle",
     speaking: lt > 0.2 && lt < 4.0,
+    lookAt: { x: minhX + 360, y: groundY - 160 },
+    reaction: lt > 2.4 ? "spark" : null,
     t,
   });
 
-  // 4 cascading domino tiles growing from tiny "2 PHÚT" to huge "THÓI QUEN"
+  // 4 cascading domino tiles growing from "2P" -> "THÓI QUEN"
   const tiles = [
-    { label: "2P", h: isPortrait ? 150 : 120, w: isPortrait ? 44 : 40, color: C.coral, trigger: 1.0 },
-    { label: "10P", h: isPortrait ? 225 : 178, w: isPortrait ? 52 : 48, color: C.amber, trigger: 1.45 },
-    { label: "30P", h: isPortrait ? 310 : 242, w: isPortrait ? 60 : 56, color: C.teal, trigger: 1.92 },
-    { label: "THÓI QUEN", h: isPortrait ? 410 : 320, w: isPortrait ? 72 : 68, color: C.ivory, trigger: 2.4 },
+    { label: "2P", h: isPortrait ? 150 : 120, w: isPortrait ? 44 : 40, color: C.coral, trigger: 0.98 },
+    { label: "10P", h: isPortrait ? 225 : 178, w: isPortrait ? 52 : 48, color: C.amber, trigger: 1.42 },
+    { label: "30P", h: isPortrait ? 310 : 242, w: isPortrait ? 60 : 56, color: C.teal, trigger: 1.88 },
+    { label: "THÓI QUEN", h: isPortrait ? 410 : 320, w: isPortrait ? 72 : 68, color: C.ivory, trigger: 2.36 },
   ];
 
-  const startX = minhX + (isPortrait ? 185 : 230);
+  const startX = minhX + (isPortrait ? 165 : 215);
   const stepX = isPortrait ? 156 : 235;
 
   tiles.forEach((tl, idx) => {
@@ -1083,53 +380,56 @@ function drawAct3Domino(st, lt, t) {
     ctx.fill();
     ctx.shadowColor = "transparent";
 
-    // Label rotated neatly along domino face
     ctx.save();
     ctx.translate(0, -tl.h * 0.5);
     ctx.rotate(-Math.PI * 0.5);
     ctx.fillStyle = idx === 3 || idx === 1 ? C.night : C.ivory;
-    ctx.font = `900 ${idx === 3 ? (isPortrait ? 26 : 24) : isPortrait ? 24 : 21}px ${MONO}`;
+    ctx.font = `900 ${idx === 3 ? (isPortrait ? 26 : 24) : isPortrait ? 24 : 21}px ${F.mono}`;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
     ctx.fillText(tl.label, 0, 0);
     ctx.restore();
     ctx.restore();
 
-    // Expanding impact ring on each domino hit
     const ringP = clamp((lt - tl.trigger) / 0.65, 0, 1);
     if (ringP > 0 && ringP < 1) {
       ctx.save();
-      ctx.strokeStyle = withAlpha(tl.color, (1 - ringP) * 0.75);
-      ctx.lineWidth = 3;
+      ctx.strokeStyle = withAlpha(tl.color, (1 - ringP) * 0.78);
+      ctx.lineWidth = 3.5;
       ctx.beginPath();
-      ctx.arc(tx, groundY - tl.h * 0.7, 16 + ringP * 54, 0, Math.PI * 2);
+      ctx.arc(tx, groundY - tl.h * 0.7, 16 + ringP * 58, 0, Math.PI * 2);
       ctx.stroke();
       ctx.restore();
     }
   });
+
+  // Glowing golden burst when the giant "THÓI QUEN" domino falls
+  if (lt > 2.38) {
+    drawConfettiBurst(ctx, startX + stepX * 3, groundY - 220, clamp((lt - 2.38) / 1.4, 0, 1), "domino-burst");
+  }
 }
 
 // ---------------------------------------------------------------------------
-// ACT 4: 30-Day Ascending Stepping Stones (14.4 – 17.9s)
+// ACT 4: 30-Day Park Path — Running Across Steps With Evolving Real Objects (14.4 – 17.9s)
 // ---------------------------------------------------------------------------
 
 function drawAct4Growth(st, lt, t) {
   const { ctx, safe, isPortrait } = st;
+  const baseY = isPortrait ? 1195 : 735;
+  drawStoryEnvironment(st, { kind: "park", groundY: baseY, t });
   drawStoryHeader(st, lt, "HIỆU ỨNG TÍCH LŨY 30 NGÀY", false);
 
   const stepsData = [
-    { day: "NGÀY 1", pct: "2 phút", h: isPortrait ? 130 : 95, color: "#94A3B8" },
-    { day: "NGÀY 7", pct: "10 phút", h: isPortrait ? 235 : 172, color: C.teal },
-    { day: "NGÀY 15", pct: "20 phút", h: isPortrait ? 345 : 254, color: C.amber },
-    { day: "NGÀY 30", pct: "TỰ ĐỘNG", h: isPortrait ? 465 : 342, color: C.coral },
+    { day: "NGÀY 1", pct: "2 phút", h: isPortrait ? 125 : 92, color: "#94A3B8", prop: "open_book", pScale: 0.65 },
+    { day: "NGÀY 7", pct: "10 phút", h: isPortrait ? 225 : 168, color: C.teal, prop: "sneakers", pScale: 0.72 },
+    { day: "NGÀY 15", pct: "20 phút", h: isPortrait ? 330 : 246, color: C.amber, prop: "plant_pot", pScale: 0.78, prog: 0.6 },
+    { day: "NGÀY 30", pct: "TỰ ĐỘNG", h: isPortrait ? 445 : 326, color: C.coral, prop: "trophy", pScale: 0.92 },
   ];
 
-  const baseY = isPortrait ? 1200 : 735;
   const gap = isPortrait ? 24 : 44;
   const stepW = (safe.w - gap * 3) / 4;
 
-  // Compute Minh hopping across the 4 steps
-  const climbT = clamp((lt - 0.2) / 2.6, 0, 1);
+  const climbT = clamp((lt - 0.18) / 2.5, 0, 1);
   const segFloat = climbT * 3;
   const sIdx = Math.min(2, Math.floor(segFloat));
   const sFrac = segFloat - sIdx;
@@ -1140,7 +440,7 @@ function drawAct4Growth(st, lt, t) {
   }));
 
   stepsData.forEach((sd, idx) => {
-    const sp = Easing.easeOutCubic(clamp((lt - idx * 0.16) / 0.45, 0, 1));
+    const sp = Easing.easeOutCubic(clamp((lt - idx * 0.15) / 0.42, 0, 1));
     const sx = safe.left + idx * (stepW + gap);
     const sh = sd.h * sp;
     const sy = baseY - sh;
@@ -1152,19 +452,28 @@ function drawAct4Growth(st, lt, t) {
     ctx.fill();
     ctx.restore();
 
+    // Real milestone prop resting on each step once unlocked!
+    if (sp > 0.72) {
+      drawProp(ctx, sd.prop, sx + stepW * 0.5, sy - 28, {
+        scale: sd.pScale * (isPortrait ? 1.0 : 0.9),
+        progress: sd.prog || 1,
+        t,
+      });
+    }
+
     if (sp > 0.45) {
-      st.drawText(sd.day, sx + stepW * 0.5, baseY + (isPortrait ? 34 : 28), {
+      st.drawText(sd.day, sx + stepW * 0.5, baseY + (isPortrait ? 36 : 28), {
         size: isPortrait ? 22 : 20,
         weight: 800,
-        family: MONO,
+        family: F.mono,
         color: idx === 3 ? C.coral : C.navy,
         align: "center",
         baseline: "middle",
       });
       st.drawText(sd.pct, sx + stepW * 0.5, sy + (isPortrait ? 44 : 34), {
-        size: isPortrait ? 24 : 22,
+        size: isPortrait ? 24 : 21,
         weight: 900,
-        family: SANS,
+        family: F.sans,
         color: idx === 2 ? C.night : C.ivory,
         align: "center",
         baseline: "middle",
@@ -1173,38 +482,42 @@ function drawAct4Growth(st, lt, t) {
     }
   });
 
-  // Minh hopping cleanly from step 0 -> step 3
-  const charScale = isPortrait ? 1.15 : 1.05;
+  // Minh actively running/hopping from Day 1 -> Day 30!
+  const charScale = isPortrait ? 1.12 : 1.0;
   const curX = lerp(stepCenters[sIdx].x, stepCenters[sIdx + 1].x, sFrac);
   const curGroundY = lerp(stepCenters[sIdx].topY, stepCenters[sIdx + 1].topY, sFrac);
-  const hopArc = climbT < 0.99 ? Math.sin(sFrac * Math.PI) * 58 : 0;
+  const hopArc = climbT < 0.99 ? Math.sin(sFrac * Math.PI) * 68 : 0;
 
   drawStoryCharacter(ctx, CHAR_MINH, {
     x: curX,
-    y: curGroundY - hopArc - 138 * charScale,
+    y: curGroundY - hopArc - 138 * charScale - 24,
     scale: charScale,
     facing: 1,
     mood: climbT > 0.85 ? "happy" : "determined",
-    pose: climbT > 0.92 ? "celebrate" : "walk",
+    pose: climbT > 0.92 ? "celebrate" : "run",
     speaking: lt > 0.2 && lt < 3.2,
+    lookAt: { x: stepCenters[3].x, y: stepCenters[3].topY - 80 },
+    reaction: climbT > 0.92 ? "spark" : null,
     t,
   });
 }
 
 // ---------------------------------------------------------------------------
-// ACT 5: Warm Storytelling Finale — Both Characters Celebrating (17.9 – 22.0s)
+// ACT 5: Sunset Living Room — Live High-Five + Story Props Around Them (17.9 – 22.0s)
 // ---------------------------------------------------------------------------
 
 function drawAct5Finale(st, lt, t) {
   const { ctx, W, safe, isPortrait } = st;
+  const groundY = isPortrait ? 1200 : 742;
+  drawStoryEnvironment(st, { kind: "room", groundY, t, windowTime: "sunset", showWindow: false });
+
   const pop = spring(clamp(lt * 1.6, 0, 5), 14, 0.8);
   const enter = Easing.easeOutCubic(clamp(lt / 0.45, 0, 1));
 
-  // Hero quote banner card near top-middle
   const cardW = isPortrait ? safe.w : 1380;
-  const cardH = isPortrait ? 410 : 284;
+  const cardH = isPortrait ? 390 : 268;
   const cardX = W * 0.5 - cardW * 0.5;
-  const cardY = isPortrait ? 210 : 108;
+  const cardY = isPortrait ? 190 : 96;
 
   ctx.save();
   ctx.translate(W * 0.5, cardY + cardH * 0.5);
@@ -1230,25 +543,25 @@ function drawAct5Finale(st, lt, t) {
     bg: C.coral,
     border: null,
     color: C.ivory,
-    family: MONO,
+    family: F.mono,
     alpha: enter,
   });
 
   if (isPortrait) {
-    st.drawText("KHÔNG CẦN HOÀN HẢO", W * 0.5, cardY + 178, {
+    st.drawText("KHÔNG CẦN HOÀN HẢO", W * 0.5, cardY + 168, {
       size: 56,
       weight: 900,
-      family: SERIF,
+      family: F.serif,
       color: C.ivory,
       align: "center",
       baseline: "middle",
       maxWidth: cardW - 72,
       alpha: enter,
     });
-    st.drawText("CHỈ CẦN BẮT ĐẦU 2 PHÚT.", W * 0.5, cardY + 266, {
+    st.drawText("CHỈ CẦN BẮT ĐẦU 2 PHÚT.", W * 0.5, cardY + 252, {
       size: 54,
       weight: 900,
-      family: SERIF,
+      family: F.serif,
       color: C.amber,
       align: "center",
       baseline: "middle",
@@ -1256,10 +569,10 @@ function drawAct5Finale(st, lt, t) {
       alpha: enter,
     });
   } else {
-    st.drawText("KHÔNG CẦN HOÀN HẢO — CHỈ CẦN BẮT ĐẦU 2 PHÚT.", W * 0.5, cardY + 158, {
+    st.drawText("KHÔNG CẦN HOÀN HẢO — CHỈ CẦN BẮT ĐẦU 2 PHÚT.", W * 0.5, cardY + 148, {
       size: 46,
       weight: 900,
-      family: SERIF,
+      family: F.serif,
       color: C.amber,
       align: "center",
       baseline: "middle",
@@ -1268,10 +581,10 @@ function drawAct5Finale(st, lt, t) {
     });
   }
 
-  st.drawText("LƯU LẠI & THỬ NGAY HÔM NAY", W * 0.5, cardY + cardH - (isPortrait ? 48 : 42), {
+  st.drawText("LƯU LẠI & THỬ NGAY HÔM NAY", W * 0.5, cardY + cardH - (isPortrait ? 46 : 38), {
     size: isPortrait ? 20 : 18,
     weight: 700,
-    family: MONO,
+    family: F.mono,
     color: "#CBD5E1",
     align: "center",
     baseline: "middle",
@@ -1279,49 +592,75 @@ function drawAct5Finale(st, lt, t) {
   });
   ctx.restore();
 
-  // Both characters celebrating side-by-side below banner
-  const groundY = isPortrait ? 1205 : 742;
-  const charScale = isPortrait ? 1.56 : 1.28;
-  const leftX = W * 0.5 - (isPortrait ? 175 : 210);
-  const rightX = W * 0.5 + (isPortrait ? 175 : 210);
+  // Minh & Lan step together and physically HIGH-FIVE!
+  const charScale = isPortrait ? 1.52 : 1.24;
+  const approach = Easing.easeOutCubic(clamp(lt / 0.65, 0, 1));
+  const sep = lerp(isPortrait ? 165 : 180, isPortrait ? 105 : 88, approach);
+  const leftX = W * 0.5 - sep;
+  const rightX = W * 0.5 + sep;
 
-  drawGroundShadow(ctx, leftX, groundY, 90, 16);
-  drawGroundShadow(ctx, rightX, groundY, 90, 16);
+  drawGroundShadow(ctx, leftX, groundY, 85, 16);
+  drawGroundShadow(ctx, rightX, groundY, 85, 16);
 
-  drawStoryCharacter(ctx, CHAR_MINH, {
+  // Story objects flanking them on the floor (blooming plant + open book + sneakers)
+  drawProp(ctx, "plant_pot", leftX - (isPortrait ? 175 : 220), groundY - 36, {
+    scale: isPortrait ? 1.0 : 0.88,
+    progress: 1.0,
+    t,
+  });
+  drawProp(ctx, "open_book", rightX + (isPortrait ? 175 : 220), groundY - 26, {
+    scale: isPortrait ? 0.92 : 0.82,
+    t,
+  });
+
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
     x: leftX,
     y: groundY - 138 * charScale,
     scale: charScale,
     facing: 1,
     mood: "happy",
-    pose: "celebrate",
+    pose: "highfive",
     speaking: false,
+    lookAt: { x: rightX, y: groundY - 250 },
+    reaction: lt > 0.75 ? "heart" : null,
     t,
   });
 
-  drawStoryCharacter(ctx, CHAR_LAN, {
+  const lan = drawStoryCharacter(ctx, CHAR_LAN, {
     x: rightX,
     y: groundY - 138 * charScale,
     scale: charScale,
     facing: -1,
     mood: "happy",
-    pose: "celebrate",
+    pose: "highfive",
     speaking: lt > 0.1 && lt < 3.2,
+    lookAt: { x: leftX, y: groundY - 250 },
     t,
   });
 
-  drawGlowingTimer(ctx, W * 0.5, groundY - (isPortrait ? 280 : 210), isPortrait ? 46 : 38, t);
+  // Confetti & golden spark exploding right where their two high-five hands meet!
+  const meetX = (minh.frontHand.x + lan.frontHand.x) * 0.5;
+  const meetY = (minh.frontHand.y + lan.frontHand.y) * 0.5;
+  if (lt > 0.62) {
+    drawConfettiBurst(ctx, meetX, meetY, clamp((lt - 0.62) / 1.8, 0, 1), "finale-highfive");
+  }
+  drawProp(ctx, "stopwatch", W * 0.5, groundY - (isPortrait ? 38 : 34), {
+    scale: isPortrait ? 0.74 : 0.64,
+    t,
+    progress: 1,
+    label: "2:00",
+  });
 }
 
 // ---------------------------------------------------------------------------
-// Main Deterministic Render Loop
+// Main Deterministic Render Loop (No top badge, no speaker tag, no bottom rail)
 // ---------------------------------------------------------------------------
 
 stage.start((t, st) => {
   const { index, scene, localT } = resolveScene(t, SCENES);
   const dark = scene.dark;
 
-  drawStoryBackdrop(st, t, dark);
+  drawStoryBackdrop(st, t, { dark, warmMix: index === 4 ? 0.55 : 0 });
 
   const camZoom = 1 + Math.sin(t * 0.65) * 0.007;
   const camX = Math.sin(t * 0.42) * 3;
@@ -1340,7 +679,6 @@ stage.start((t, st) => {
     color: dark ? C.night : C.cream,
   });
 
-  // Elevated word-by-word karaoke captions (safe above TikTok / Shorts / Reels UI)
   drawStoryWordCaptions(st, t, CAPTIONS);
 });
 </script>

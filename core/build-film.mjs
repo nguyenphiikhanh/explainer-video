@@ -36,6 +36,7 @@ export async function buildCompleteFilm({
   offlineTts = false,
   gpu = false,
   bgmOverride = null,
+  workers = 1,
   skipQa = false,
 } = {}) {
   const browser = await launchHeadlessBrowser();
@@ -138,6 +139,7 @@ export async function buildCompleteFilm({
         outWebp,
         outPoster,
         audioPath: mixWav,
+        workers,
         browserInstance: browser,
       });
 
@@ -166,6 +168,7 @@ if (isDirectCliRun(import.meta.url)) {
 Options:
   --aspect <16:9|9:16>      Target aspect ratio (default: 16:9)
   --fps <number>            Frame rate (default: 30)
+  --workers <1..6>          Parallel headless render workers (default: 1)
   --no-voice                Skip TTS voiceover synthesis
   --voice <name|slug|id>    VieNeu voice (e.g. adam_bua, hai_dang, truc_ly, thuy_dung, or cloned ID)
   --tts-model <q8|base|nano> VieNeu model variant (default: q8)
@@ -200,6 +203,7 @@ Options:
     offlineTts: args.includes("--offline-tts"),
     gpu: args.includes("--gpu"),
     bgmOverride: getOpt("--bgm"),
+    workers: Number(getOpt("--workers", "1")),
     skipQa: args.includes("--skip-qa"),
   })
     .then((r) => console.log(JSON.stringify(r)))
