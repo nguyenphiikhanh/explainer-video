@@ -10,6 +10,7 @@ import path from "node:path";
 import { spawn, execFileSync } from "node:child_process";
 import { startStaticServer, REPO_ROOT, isDirectCliRun } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl } from "./browser.mjs";
+import { resolveFfmpegBin, detectFfmpegCapabilities, getH264EncodeArgs } from "./ffmpeg.mjs";
 
 export async function renderExplainer({
   target,
@@ -69,10 +70,37 @@ export async function renderExplainer({
       const pTime = posterTime !== null ? Number(posterTime) : Math.min(pageMeta.duration * 0.42, 4.2);
       await page.evaluate((t) => window.seekTo(t), pTime);
       const pngBuf = await page.screenshot({ type: "png" });
-      const tmpPng = path.join(os.tmpdir(), `poster-${Date.now()}-${Math.random().toString(36).slice(2)}.png`);
-      fs.writeFileSync(tmpPng, pngBuf);
-      convertPngToWebp(tmpPng, path.resolve(outPoster), posterWidth);
-      fs.unlinkSync(tmpPng);
+      const absPoster = path.resolve(outPoster);
+      if (absPoster.toLowerCase().endsWith(".png")) {
+        fs.writeFileSync(absPoster, pngBuf);
+      } else {
+        const ffmpegBin = resolveFfmpegBin();
+        const caps = detectFfmpegCapabilities(ffmpegBin);
+        if (caps.hasLibwebp) {
+          const tmpPng = path.join(os.tmpdir(), `poster-${Date.now()}-${Math.random().toString(36).slice(2)}.png`);
+          fs.writeFileSync(tmpPng, pngBuf);
+          convertPngToWebp(tmpPng, absPoster, posterWidth, ffmpegBin);
+          fs.unlinkSync(tmpPng);
+        } else {
+          // Browser-native Google libwebp fallback when FFmpeg lacks libwebp encoder
+          const webpB64 = await page.evaluate(
+            async ({ pngB64, maxW }) => {
+              const img = new Image();
+              img.src = `data:image/png;base64,${pngB64}`;
+              await img.decode();
+              const outW = maxW > 0 && img.naturalWidth > maxW ? Math.round(maxW) : img.naturalWidth;
+              const outH = Math.round((img.naturalHeight * outW) / Math.max(1, img.naturalWidth));
+              const c = document.createElement("canvas");
+              c.width = outW;
+              c.height = outH;
+              c.getContext("2d").drawImage(img, 0, 0, outW, outH);
+              return c.toDataURL("image/webp", 0.9).split(",")[1];
+            },
+            { pngB64: pngBuf.toString("base64"), maxW: posterWidth }
+          );
+          fs.writeFileSync(absPoster, Buffer.from(webpB64, "base64"));
+        }
+      }
     }
 
     // 2. Capture Animated WebP preview if requested
@@ -110,6 +138,7 @@ export async function renderExplainer({
 
     // 3. Render Full H.264 MP4 Video if requested
     if (outMp4) {
+      const ffmpegBin = resolveFfmpegBin();
       const absOut = path.resolve(outMp4);
       fs.mkdirSync(path.dirname(absOut), { recursive: true });
       const totalFrames = Math.max(1, Math.round(totalDur * fps));
@@ -130,23 +159,11 @@ export async function renderExplainer({
         if (viewW % 2 !== 0 || viewH % 2 !== 0) {
           ffArgs.push("-vf", "pad=ceil(iw/2)*2:ceil(ih/2)*2");
         }
-        ffArgs.push(
-          "-c:v",
-          "libx264",
-          "-preset",
-          "fast",
-          "-crf",
-          "18",
-          "-pix_fmt",
-          "yuv420p",
-          "-video_track_timescale",
-          "60000",
-        );
-        if (ffThreads > 0) ffArgs.push("-threads", String(ffThreads));
+        ffArgs.push(...getH264EncodeArgs(ffmpegBin, { ffThreads }));
         ffArgs.push("-movflags", "+faststart", segOutPath);
 
         await new Promise((resolve, reject) => {
-          const ff = spawn("ffmpeg", ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
+          const ff = spawn(ffmpegBin, ffArgs, { stdio: ["pipe", "ignore", "pipe"] });
           let errLog = "";
           ff.stderr.on("data", (d) => (errLog += d.toString()));
           ff.on("error", reject);
@@ -217,13 +234,13 @@ export async function renderExplainer({
           const concatFile = path.join(segDir, "concat.txt");
           fs.writeFileSync(
             concatFile,
-            ranges.map((r) => `file '${r.path.replace(/'/g, "'\\''")}'`).join("\n") + "\n",
+            ranges.map((r) => `file '${r.path.replace(/\\/g, "/").replace(/'/g, "'\\''")}'`).join("\n") + "\n",
             "utf-8"
           );
 
           if (audioPath && fs.existsSync(audioPath)) {
             execFileSync(
-              "ffmpeg",
+              ffmpegBin,
               [
                 "-y",
                 "-f",
@@ -249,20 +266,24 @@ export async function renderExplainer({
             );
           } else {
             execFileSync(
-              "ffmpeg",
+              ffmpegBin,
               ["-y", "-f", "concat", "-safe", "0", "-i", concatFile, "-c:v", "copy", "-movflags", "+faststart", absOut],
               { stdio: "ignore" }
             );
           }
         } finally {
-          fs.rmSync(segDir, { recursive: true, force: true });
+          try {
+            fs.rmSync(segDir, { recursive: true, force: true, maxRetries: 3, retryDelay: 150 });
+          } catch {
+            // ignore transient lock on Windows temp cleanup
+          }
         }
       } else {
         const tmpSilent = audioPath ? `${absOut}.silent.mp4` : absOut;
         await encodeSegment(page, 0, totalFrames, tmpSilent, 0);
 
         if (audioPath && fs.existsSync(audioPath)) {
-          execFileSync("ffmpeg", [
+          execFileSync(ffmpegBin, [
             "-y",
             "-i",
             tmpSilent,
@@ -296,19 +317,19 @@ function clampTime(v, lo, hi) {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function convertPngToWebp(inPng, outWebp, targetWidth) {
+function convertPngToWebp(inPng, outWebp, targetWidth, ffmpegBin = resolveFfmpegBin()) {
   const vf = targetWidth > 0 ? ["-vf", `scale=${Math.round(targetWidth)}:-1:flags=lanczos`] : [];
   execFileSync(
-    "ffmpeg",
+    ffmpegBin,
     ["-y", "-i", inPng, ...vf, "-c:v", "libwebp", "-quality", "88", "-compression_level", "4", outWebp],
     { stdio: "ignore" }
   );
 }
 
-function assembleAnimatedWebp(framesDir, outWebp, fps, targetWidth) {
+function assembleAnimatedWebp(framesDir, outWebp, fps, targetWidth, ffmpegBin = resolveFfmpegBin()) {
   const vf = targetWidth > 0 ? ["-vf", `scale=${Math.round(targetWidth)}:-1:flags=lanczos`] : [];
   execFileSync(
-    "ffmpeg",
+    ffmpegBin,
     [
       "-y",
       "-framerate",

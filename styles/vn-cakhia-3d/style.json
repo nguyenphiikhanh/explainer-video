@@ -1,0 +1,43 @@
+{
+  "id": "vn-cakhia-3d",
+  "station": "02-viral-shorts",
+  "stationTitleEn": "Viral Shorts & Storytelling",
+  "stationTitleZh": "竖屏互动故事短视频",
+  "order": 5,
+  "titleEn": "Vietnamese 3D Satirical Toy-Diorama Shorts (Three.js)",
+  "titleZh": "越南语3D盲盒潮玩讽刺吐槽短视频（Three.js）",
+  "taglineEn": "Three.js 3D vinyl-toy & cel-inked satirical diorama sibling of vn-cakhia-shorts — featuring sculpted 3D caricature characters with comic ink outlines, real soft shadows, dynamic 3D cameras, fiery 3D props, rubber stamp slams, and elevated karaoke captions.",
+  "taglineZh": "基于Three.js打造的vn-cakhia-shorts 3D潮玩手办微缩剧场版：粗黑描边3D讽刺角色、真实软阴影、动态运镜、火焰电脑与炸弹道具、红印章暴击与逐词高亮字幕。",
+  "palette": [
+    "#F4ECD8",
+    "#111827",
+    "#FACC15",
+    "#EF4444",
+    "#0D9488",
+    "#F97316",
+    "#1B1F30"
+  ],
+  "bgm": "editorial_pulse",
+  "demoTitleEn": "Kế Hoạch Lương Trăm Triệu 3D · Hẹn Thứ Hai Tuần Sau!",
+  "demoTitleZh": "月薪过亿3D计划：下周一再开始！",
+  "duration": 24,
+  "supports": [
+    "9:16",
+    "16:9"
+  ],
+  "tech": [
+    "Dedicated /core/runtime/satire-3d-kit.js Three.js (r170) engine: ACESFilmicToneMapping, procedural PMREM studio IBL, PCFSoftShadowMap real cast shadows, and inverted-hull BackSide comic ink outlines",
+    "Articulated 3D caricature rigs (Hùng & Tú) with 3D gaze tracking, cynical eyelids, asymmetric eyebrows, glossy pompadour & spiky OT hair, 3D glasses, 13 poses, and live 3D/2D hand & head anchors",
+    "Full 3D satirical props & diorama stages (bursting 3D rocket fake_chart, soundwave megaphone, buzzing-fly empty_wallet, flaming laptop_fire with live flicker light, deadline_bomb, sofa, phone_buzz, 3D mic drop physics) + elevated comic karaoke captions"
+  ],
+  "bestForEn": [
+    "3D Vietnamese satirical storytelling, office/startup roasts, hustle-culture mockery, and viral cà khịa Shorts",
+    "Vinyl-toy diorama character comedy skits with real 3D camera orbits, push-ins, and physical prop gags on TikTok, Reels, and YouTube Shorts",
+    "High-retention 9:16 and 16:9 videos pairing stylized Three.js 3D art with bold editorial comic stamps and karaoke subtitles"
+  ],
+  "bestForZh": [
+    "越南语3D讽刺吐槽、职场画饼与伪干货拆穿短视频",
+    "盲盒微缩剧场感3D角色互动喜剧与社会观察短片",
+    "结合Three.js立体运镜与漫画风逐词高亮字幕的横竖屏视频"
+  ]
+}

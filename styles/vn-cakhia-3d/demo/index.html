@@ -1,0 +1,634 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kế Hoạch Lương Trăm Triệu 3D · Hẹn Thứ Hai Tuần Sau · vn-cakhia-3d</title>
+</head>
+<body>
+<script type="module">
+import { ExplainerStage } from "/core/runtime/stage.js";
+import { clamp, lerp, spring, Easing } from "/core/runtime/motion.js";
+import { resolveScene, drawCutTransition } from "/core/runtime/cinema.js";
+import {
+  THREE,
+  SATIRE_FONTS as F,
+  SATIRE_COLORS as C,
+  createSatire3DWorld,
+  createSatire3DDiorama,
+  createSatire3DCharacter,
+  createSatire3DProp,
+  drawSatireBackdrop,
+  drawSatireStamp,
+  drawTrackedComicBubble,
+  drawSatireHeader,
+  drawSatireWordCaptions,
+} from "/core/runtime/satire-3d-kit.js";
+
+// ---------------------------------------------------------------------------
+// 1. Satirical 3D Cast: Smug "Visionary" Boss vs. Burned-Out Deadpan Realist
+// ---------------------------------------------------------------------------
+
+const CHAR_HUNG = {
+  shirt: "#1E293B",
+  suit: true,
+  tie: C.red,
+  skin: "#F2CCA8",
+  hair: "#111827",
+  hairStyle: "pompadour",
+  nose: "hooked",
+  glasses: false,
+  eyeBags: false,
+  accent: C.yellow,
+};
+
+const CHAR_TU = {
+  shirt: "#0D9488",
+  collar: C.ivory,
+  tie: "#334155",
+  skin: "#F4D5B8",
+  hair: "#1F2937",
+  hairStyle: "messy",
+  nose: "long",
+  glasses: true,
+  eyeBags: true,
+  accent: C.red,
+};
+
+// ---------------------------------------------------------------------------
+// 2. 4-Act Satirical Timeline (Synced to expressive roast narration)
+// ---------------------------------------------------------------------------
+
+const SCENES = [
+  { id: "vision", title: "TẦM NHÌN VŨ TRỤ", start: 0.0, end: 5.8, dark: false },
+  { id: "meeting", title: "HỌP CHIẾN LƯỢC 3 TIẾNG", start: 5.8, end: 12.2, dark: true },
+  { id: "monday", title: "BẮT ĐẦU TỪ THỨ HAI", start: 12.2, end: 18.4, dark: false },
+  { id: "micdrop", title: "CHỐT ĐƠN THỰC TẾ", start: 18.4, end: 24.0, dark: false },
+];
+const CUTS = SCENES.slice(1).map((s) => s.start);
+
+const CAPTIONS = [
+  {
+    start: 0.2,
+    end: 5.5,
+    voice: "adam_bua",
+    text: "Sếp nào lên họp cũng vẽ biểu đồ tháng sau nhân mười, còn ví nhân viên thì mở ra toàn thấy ruồi bay!",
+  },
+  {
+    start: 6.0,
+    end: 11.9,
+    voice: "adam_bua",
+    text: "Họp chiến lược ba tiếng toàn từ khóa đột phá — trong khi laptop thì bốc cháy, bom deadline sắp nổ tới nơi!",
+  },
+  {
+    start: 12.4,
+    end: 18.1,
+    voice: "adam_bua",
+    text: "Kế hoạch nghìn tỷ nghe rất oách, chỉ có một chi tiết nhỏ: lúc nào cũng chốt câu “để Thứ Hai tuần sau bắt đầu”!",
+  },
+  {
+    start: 18.6,
+    end: 23.4,
+    voice: "adam_bua",
+    text: "Bớt vẽ mũi tên lên sao Hỏa lại — làm xong ngay một việc thật hôm nay đi đã!",
+  },
+];
+
+const EVENTS = [
+  { t: 0.15, sfx: "pop", gain: 0.56 },
+  { t: 3.1, sfx: "click", gain: 0.50 },
+  { t: 5.8, sfx: "whoosh", gain: 0.62 },
+  { t: 9.2, sfx: "stamp", gain: 0.72 },
+  { t: 12.2, sfx: "paper_flip", gain: 0.56 },
+  { t: 15.8, sfx: "stamp", gain: 0.72 },
+  { t: 18.4, sfx: "whoosh", gain: 0.60 },
+  { t: 20.3, sfx: "sub_drop", gain: 0.68 },
+  { t: 21.8, sfx: "chime", gain: 0.58 },
+];
+
+const stage = new ExplainerStage({
+  id: "vn-cakhia-3d",
+  title: "Kế Hoạch Lương Trăm Triệu 3D · Hẹn Thứ Hai Tuần Sau!",
+  aspect: "9:16",
+  bg: C.paper,
+  duration: 24,
+  fps: 30,
+  chapters: SCENES.map((s) => ({ start: s.start, end: s.end, title: s.title })),
+  events: EVENTS,
+  captions: CAPTIONS,
+});
+stage.meta.bgm = "editorial_pulse";
+stage.meta.voice = "adam_bua";
+stage.meta.speed = 1.05;
+stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
+
+// ---------------------------------------------------------------------------
+// 3. Build Persistent 3D World, Dioramas, Characters & Props (Zero per-frame allocs)
+// ---------------------------------------------------------------------------
+
+const world = createSatire3DWorld(stage, { fov: 36 });
+
+// Shared 3D characters reused across all 4 acts
+const hungRig = createSatire3DCharacter(CHAR_HUNG);
+const tuRig = createSatire3DCharacter(CHAR_TU);
+world.scene.add(hungRig.group, tuRig.group);
+
+// 3 themed 3D dioramas toggled cleanly per act
+const dioramaOffice = createSatire3DDiorama("office");
+const dioramaDark = createSatire3DDiorama("stage_dark");
+const dioramaCouch = createSatire3DDiorama("couch_room");
+world.scene.add(dioramaOffice.group, dioramaDark.group, dioramaCouch.group);
+
+// Act 1 props: bursting 3D rocket chart, megaphone, empty fly-out wallet
+const act1Props = new THREE.Group();
+const propChart = createSatire3DProp("fake_chart", { label: "THÁNG SAU X10!" });
+propChart.group.position.set(0, 0, -1.25);
+propChart.group.scale.setScalar(1.06);
+const propMegaphone = createSatire3DProp("megaphone");
+const propWallet = createSatire3DProp("empty_wallet");
+act1Props.add(propChart.group, propMegaphone.group, propWallet.group);
+world.scene.add(act1Props);
+
+// Act 2 props: office desk, flaming laptop (with live orange fire light!), deadline bomb, golden mic
+const act2Props = new THREE.Group();
+const propDesk = createSatire3DProp("desk");
+propDesk.group.position.set(0, 0, 0.2);
+const propLaptopFire = createSatire3DProp("laptop_fire");
+propLaptopFire.group.position.set(-0.52, 1.09, 0.24);
+propLaptopFire.group.rotation.y = 0.16;
+const propBomb = createSatire3DProp("deadline_bomb", { label: "DEADLINE" });
+propBomb.group.position.set(0.66, 1.09, 0.34);
+propBomb.group.rotation.y = -0.18;
+const propMicAct2 = createSatire3DProp("golden_mic");
+act2Props.add(propDesk.group, propLaptopFire.group, propBomb.group, propMicAct2.group);
+world.scene.add(act2Props);
+
+// Act 3 props: plush 3D sofa + buzzing smartphone
+const act3Props = new THREE.Group();
+const propSofa = createSatire3DProp("sofa");
+propSofa.group.position.set(-1.12, 0, -0.2);
+propSofa.group.rotation.y = 0.24;
+const propPhone = createSatire3DProp("phone_buzz");
+act3Props.add(propSofa.group, propPhone.group);
+world.scene.add(act3Props);
+
+// Act 4 props: golden mic drop + twin expanding 3D floor shockwave rings!
+const act4Props = new THREE.Group();
+const propMicDrop = createSatire3DProp("golden_mic");
+const shockMat1 = new THREE.MeshBasicMaterial({ color: "#EF4444", transparent: true, opacity: 0.9, side: THREE.DoubleSide });
+const shockRing1 = new THREE.Mesh(new THREE.RingGeometry(0.18, 0.3, 36), shockMat1);
+shockRing1.rotation.x = -Math.PI / 2;
+shockRing1.position.y = 0.02;
+const shockMat2 = new THREE.MeshBasicMaterial({ color: "#FACC15", transparent: true, opacity: 0.85, side: THREE.DoubleSide });
+const shockRing2 = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 36), shockMat2);
+shockRing2.rotation.x = -Math.PI / 2;
+shockRing2.position.y = 0.025;
+act4Props.add(propMicDrop.group, shockRing1, shockRing2);
+world.scene.add(act4Props);
+
+// ---------------------------------------------------------------------------
+// 4. Deterministic 4-Act 3D Scene Updaters + 2D Comic Overlay Hooks
+// ---------------------------------------------------------------------------
+
+function updateAct1Vision(st, lt, t, shake) {
+  const { isPortrait } = st;
+  dioramaOffice.group.visible = true;
+  act1Props.visible = true;
+  dioramaOffice.update(t);
+
+  // Camera smoothly arcs from Hùng + bursting rocket chart toward Tú + buzzing fly wallet
+  const camP = Easing.easeInOutCubic(clamp((lt - 0.5) / 4.6, 0, 1));
+  const camX = lerp(-0.78, 0.62, camP) + Math.sin(t * 0.7) * 0.12;
+  const camY = isPortrait ? 3.35 : 2.7;
+  const camZ = isPortrait ? lerp(12.2, 11.6, camP) : lerp(8.9, 8.4, camP);
+  const targetY = isPortrait ? 1.55 : 1.78;
+  world.setCamera({
+    pos: [camX, camY, camZ],
+    target: [lerp(-0.14, 0.14, camP), targetY, -0.15],
+    fov: isPortrait ? 39 : 34,
+    roll: Math.sin(t * 0.5) * 0.008,
+    shake,
+    t,
+  });
+
+  // Chart arrow blasts right out of the 3D frame!
+  propChart.update(t, { progress: clamp(lt / 2.2, 0.1, 1) });
+
+  const hung = hungRig.update({
+    x: isPortrait ? -1.42 : -1.72,
+    y: 0,
+    z: 0.48,
+    scale: 1.0,
+    yaw: 0.52,
+    mood: "smug",
+    pose: "smug_point",
+    speaking: lt < 3.0,
+    lookAt: [0.3, 2.7, -1.1],
+    reaction: "spark_fake",
+    reactionSide: -1,
+    t,
+  });
+
+  // Snap 3D megaphone cleanly into Hùng's hand (slightly higher & angled away from Tú's wallet!)
+  propMegaphone.group.position.copy(hung.rightHand).add(new THREE.Vector3(0.02, 0.14, 0.08));
+  propMegaphone.group.rotation.set(0.04, -0.35, 0.44);
+  propMegaphone.group.scale.setScalar(0.88);
+  propMegaphone.update(t);
+
+  const tu = tuRig.update({
+    x: isPortrait ? 1.48 : 1.78,
+    y: 0,
+    z: 0.48,
+    scale: 1.0,
+    yaw: -0.52,
+    mood: "side_eye",
+    pose: "offer",
+    speaking: false,
+    lookAt: [-1.4, 2.5, 0.5],
+    reaction: "dots",
+    reactionSide: 1,
+    t,
+  });
+
+  // Empty wallet with buzzing 3D fly pops open cleanly in Tú's hand without touching megaphone!
+  if (lt > 2.2) {
+    const wp = spring(clamp((lt - 2.2) * 2.4, 0, 5), { stiffness: 210, damping: 16 });
+    propWallet.group.visible = true;
+    propWallet.group.position.copy(tu.leftHand).add(new THREE.Vector3(0.04, -0.02, 0.16));
+    propWallet.group.rotation.set(0.18, -0.22, 0.06);
+    propWallet.group.scale.setScalar(0.98 * clamp(wp, 0.15, 1.06));
+    propWallet.update(t);
+  } else {
+    propWallet.group.visible = false;
+  }
+
+  return () => {
+    drawSatireHeader(st, lt, "TẦM NHÌN VŨ TRỤ", false);
+    if (lt < 3.1) {
+      drawTrackedComicBubble(st, world, hung.headTop, "Tháng sau X10 nhé!", {
+        bg: C.yellow,
+        color: C.ink,
+        tailSide: "left",
+        alpha: Easing.easeOutCubic(clamp((lt - 0.35) / 0.25, 0, 1)),
+        offsetX: isPortrait ? 52 : 76,
+        offsetY: isPortrait ? -74 : -58,
+      });
+    } else {
+      drawTrackedComicBubble(st, world, tu.headTop, "Ví em chỉ có ruồi...", {
+        bg: C.ivory,
+        color: C.ink,
+        tailSide: "right",
+        alpha: Easing.easeOutCubic(clamp((lt - 3.1) / 0.25, 0, 1)),
+        offsetX: isPortrait ? -48 : -72,
+        offsetY: isPortrait ? -74 : -58,
+      });
+    }
+  };
+}
+
+function updateAct2Meeting(st, lt, t, shake) {
+  const { isPortrait, W } = st;
+  dioramaDark.group.visible = true;
+  act2Props.visible = true;
+  dioramaDark.update(t);
+
+  // Dramatic dolly-in & slight Dutch tilt around the flaming desk
+  const push = Easing.easeInOutCubic(clamp(lt / 5.4, 0, 1));
+  const camX = Math.sin(lt * 0.55) * 0.62;
+  const camY = isPortrait ? lerp(3.55, 3.05, push) : lerp(2.85, 2.52, push);
+  const camZ = isPortrait ? lerp(12.6, 11.4, push) : lerp(9.0, 8.1, push);
+  world.setCamera({
+    pos: [camX, camY, camZ],
+    target: [0, isPortrait ? 1.52 : 1.72, 0.1],
+    fov: isPortrait ? 39 : 34,
+    roll: lerp(-0.018, 0.016, push),
+    shake,
+    t,
+  });
+
+  propLaptopFire.update(t);
+  propBomb.update(t);
+
+  const hung = hungRig.update({
+    x: isPortrait ? -1.62 : -1.96,
+    y: 0,
+    z: -0.05,
+    scale: 1.0,
+    yaw: 0.44,
+    mood: "fake_smile",
+    pose: "flex",
+    speaking: lt < 3.6,
+    lookAt: [0.6, 2.3, 1.5],
+    reaction: null,
+    t,
+  });
+
+  propMicAct2.group.position.copy(hung.rightHand).add(new THREE.Vector3(0.02, 0.16, 0.08));
+  propMicAct2.group.rotation.set(0.22, 0.2, -0.25);
+  propMicAct2.group.scale.setScalar(1.04);
+
+  const tu = tuRig.update({
+    x: isPortrait ? 1.62 : 1.96,
+    y: 0,
+    z: -0.05,
+    scale: 1.0,
+    yaw: -0.44,
+    mood: "deadpan",
+    pose: "facepalm",
+    speaking: false,
+    lookAt: [0, 2.2, 4.5], // deadpan toward camera!
+    reaction: "vein",
+    reactionSide: 1,
+    t,
+  });
+
+  return () => {
+    drawSatireHeader(st, lt, "HỌP CHIẾN LƯỢC 3 TIẾNG", true);
+    if (lt < 3.3) {
+      drawTrackedComicBubble(st, world, hung.headTop, "Tư duy đột phá 4.0!", {
+        bg: C.yellow,
+        color: C.ink,
+        tailSide: "left",
+        alpha: Easing.easeOutCubic(clamp((lt - 0.3) / 0.25, 0, 1)),
+        offsetX: isPortrait ? 64 : 84,
+        offsetY: isPortrait ? -78 : -58,
+      });
+    }
+    if (lt >= 3.4) {
+      drawSatireStamp(st, "NÓI HAY LÀM ĐÂU?", W * 0.5, isPortrait ? 455 : 245, {
+        progress: clamp((lt - 3.4) / 0.65, 0, 1),
+        angle: -0.12,
+        color: C.red,
+        size: isPortrait ? 42 : 34,
+      });
+    }
+  };
+}
+
+function updateAct3Monday(st, lt, t, shake) {
+  const { isPortrait, W } = st;
+  dioramaCouch.group.visible = true;
+  act3Props.visible = true;
+  dioramaCouch.update(t);
+
+  // Smooth pan from wall clock & sofa across to exasperated Tú
+  const panP = Easing.easeInOutCubic(clamp(lt / 5.5, 0, 1));
+  const camX = lerp(0.75, -0.45, panP);
+  const camY = isPortrait ? 3.35 : 2.7;
+  const camZ = isPortrait ? 12.4 : 8.9;
+  world.setCamera({
+    pos: [camX, camY, camZ],
+    target: [lerp(0.12, -0.08, panP), isPortrait ? 1.56 : 1.75, -0.15],
+    fov: isPortrait ? 39 : 34,
+    roll: Math.sin(t * 0.6) * 0.008,
+    shake,
+    t,
+  });
+
+  // Hùng slumped deep on the 3D sofa scrolling phone!
+  const hung = hungRig.update({
+    x: -1.12,
+    y: 0.14,
+    z: 0.02,
+    scale: 0.98,
+    yaw: 0.32,
+    mood: "smug",
+    pose: "slump",
+    speaking: lt > 1.2 && lt < 5.6,
+    lookAt: [-0.4, 1.4, 1.5],
+    reaction: null,
+    t,
+  });
+
+  propPhone.group.position.copy(hung.rightHand).add(new THREE.Vector3(0.06, 0.18, 0.12));
+  propPhone.group.rotation.set(-0.28, -0.25, 0.08);
+  propPhone.group.scale.setScalar(1.06);
+  propPhone.update(t);
+
+  const tu = tuRig.update({
+    x: isPortrait ? 1.52 : 1.82,
+    y: 0,
+    z: 0.44,
+    scale: 1.0,
+    yaw: -0.52,
+    mood: "eyeroll",
+    pose: "shrug",
+    speaking: false,
+    lookAt: [-1.0, 1.9, 0.1],
+    reaction: "question_rain",
+    reactionSide: 1,
+    t,
+  });
+
+  return () => {
+    drawSatireHeader(st, lt, "BẮT ĐẦU TỪ THỨ HAI", false);
+    if (lt < 3.4) {
+      drawTrackedComicBubble(st, world, hung.headTop, "Thứ Hai tuần sau làm!", {
+        bg: C.yellow,
+        color: C.ink,
+        tailSide: "left",
+        alpha: Easing.easeOutCubic(clamp((lt - 1.0) / 0.3, 0, 1)),
+        offsetX: isPortrait ? 66 : 86,
+        offsetY: isPortrait ? -82 : -62,
+      });
+    }
+    if (lt >= 3.5) {
+      drawSatireStamp(st, "HẸN THỨ HAI!", W * 0.5, isPortrait ? 450 : 242, {
+        progress: clamp((lt - 3.5) / 0.6, 0, 1),
+        angle: 0.1,
+        color: C.red,
+        size: isPortrait ? 48 : 38,
+      });
+    }
+  };
+}
+
+function updateAct4MicDrop(st, lt, t, shake) {
+  const { ctx, W, safe, isPortrait } = st;
+  dioramaOffice.group.visible = true;
+  act4Props.visible = true;
+  dioramaOffice.update(t);
+
+  // Hero push-in showcasing Tú's center-stage 3D mic drop cleanly ABOVE the karaoke caption box!
+  const heroP = Easing.easeOutCubic(clamp(lt / 3.8, 0, 1));
+  const camX = lerp(-0.28, 0.36, heroP);
+  const camY = isPortrait ? 3.35 : 2.75;
+  const camZ = isPortrait ? lerp(12.6, 11.7, heroP) : lerp(9.9, 9.3, heroP);
+  const targetY = 1.92;
+  world.setCamera({
+    pos: [camX, camY, camZ],
+    target: [0.0, targetY, 0.0],
+    fov: isPortrait ? 39 : 35,
+    roll: lerp(0, -0.014, heroP),
+    shake,
+    t,
+  });
+
+  const hung = hungRig.update({
+    x: isPortrait ? -1.42 : -1.68,
+    y: 0,
+    z: 0.2,
+    scale: 1.0,
+    yaw: 0.56,
+    mood: "nervous",
+    pose: "idle",
+    speaking: false,
+    lookAt: [1.3, 2.3, 0.3],
+    reaction: "sweat_flood",
+    reactionSide: -1,
+    t,
+  });
+
+  const tu = tuRig.update({
+    x: isPortrait ? 1.38 : 1.62,
+    y: 0,
+    z: 0.25,
+    scale: 1.02,
+    yaw: -0.48,
+    mood: "smug",
+    pose: "mic_drop",
+    speaking: lt < 4.4,
+    lookAt: [0.1, 2.4, 4.5],
+    reaction: null,
+    t,
+  });
+
+  // Real 3D Mic Drop physics from Tú's INNER LEFT hand right onto center-stage floor!
+  const dropStart = 1.4;
+  const dropDur = 0.54;
+  const dropP = Easing.easeInCubic(clamp((lt - dropStart) / dropDur, 0, 1));
+  const bounceT = clamp((lt - (dropStart + dropDur)) / 0.28, 0, 1);
+  const bounceY = bounceT > 0 && bounceT < 1 ? Math.sin(bounceT * Math.PI) * 0.28 : 0;
+
+  const startPos = tu.leftHand.clone().add(new THREE.Vector3(-0.08, 0.02, 0.08));
+  const floorY = 0.14;
+  const micX = startPos.x - dropP * 0.26;
+  const micY = lerp(startPos.y, floorY, dropP) + bounceY;
+  const micZ = startPos.z - dropP * (isPortrait ? 0.55 : 0.75);
+
+  propMicDrop.group.position.set(micX, micY, micZ);
+  propMicDrop.group.rotation.set(dropP * 1.48, -0.35, dropP * 1.32);
+  propMicDrop.group.scale.setScalar(1.08);
+
+  if (lt >= 1.92) {
+    const rp = clamp((lt - 1.92) / 0.8, 0, 1);
+    const active = rp < 1;
+    shockRing1.visible = active;
+    shockRing2.visible = active;
+    if (active) {
+      shockRing1.position.set(micX, 0.025, micZ);
+      shockRing1.scale.setScalar(1 + rp * 5.6);
+      shockMat1.opacity = (1 - rp) * 0.92;
+      const rp2 = clamp((lt - 2.02) / 0.72, 0, 1);
+      shockRing2.position.set(micX, 0.03, micZ);
+      shockRing2.scale.setScalar(1 + rp2 * 4.2);
+      shockMat2.opacity = (1 - rp2) * 0.85;
+    }
+  } else {
+    shockRing1.visible = false;
+    shockRing2.visible = false;
+  }
+
+  return () => {
+    // Bold hard-shadowed satirical punchline banner at top!
+    const enter = Easing.easeOutCubic(clamp(lt / 0.4, 0, 1));
+    const cardW = isPortrait ? safe.w : 1220;
+    const cardH = isPortrait ? 280 : 172;
+    const cardX = W * 0.5 - cardW * 0.5;
+    const cardY = isPortrait ? 168 : 54;
+
+    ctx.save();
+    ctx.globalAlpha = enter;
+    ctx.fillStyle = C.red;
+    ctx.beginPath();
+    ctx.roundRect(cardX + 10, cardY + 10, cardW, cardH, 20);
+    ctx.fill();
+    ctx.fillStyle = C.ink;
+    ctx.strokeStyle = C.yellow;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.roundRect(cardX, cardY, cardW, cardH, 20);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+
+    st.drawText("BỚT VẼ BIỂU ĐỒ LÊN SAO HỎA", W * 0.5, cardY + (isPortrait ? 100 : 62), {
+      size: isPortrait ? 48 : 40,
+      weight: 900,
+      family: F.sans,
+      color: C.yellow,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 52,
+      alpha: enter,
+    });
+    st.drawText("LÀM NGAY 1 VIỆC THẬT HÔM NAY!", W * 0.5, cardY + (isPortrait ? 190 : 122), {
+      size: isPortrait ? 34 : 26,
+      weight: 900,
+      family: F.mono,
+      color: C.ivory,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 52,
+      alpha: enter,
+    });
+
+    if (lt >= 1.95) {
+      drawSatireStamp(st, "CHỐT HẠ!", W * 0.5, isPortrait ? 610 : 345, {
+        progress: clamp((lt - 1.95) / 0.55, 0, 1),
+        angle: -0.1,
+        color: C.teal,
+        size: isPortrait ? 40 : 32,
+      });
+    }
+  };
+}
+
+// ---------------------------------------------------------------------------
+// 5. Main Deterministic Hybrid 3D + 2D Render Loop
+// ---------------------------------------------------------------------------
+
+stage.start((t, st) => {
+  const { index, scene, localT } = resolveScene(t, SCENES);
+  const dark = scene.dark;
+
+  // 1. Paint halftone editorial / hazard-stage 2D canvas backdrop
+  drawSatireBackdrop(st, t, { dark, halftone: true, hazardBars: dark });
+
+  // 2. Toggle active 3D diorama & prop group cleanly
+  dioramaOffice.group.visible = false;
+  dioramaDark.group.visible = false;
+  dioramaCouch.group.visible = false;
+  act1Props.visible = false;
+  act2Props.visible = false;
+  act3Props.visible = false;
+  act4Props.visible = false;
+
+  world.setLightingMode(dark);
+
+  // 3D camera impulse shake on rubber stamp slams & mic drop impact (t = 9.25, 15.75, 20.35)
+  const impactShake =
+    (Math.abs(t - 9.25) < 0.25 || Math.abs(t - 15.75) < 0.25 || Math.abs(t - 20.35) < 0.25) ? 0.14 : 0;
+
+  let draw2DOverlay;
+  if (index === 0) draw2DOverlay = updateAct1Vision(st, localT, t, impactShake);
+  else if (index === 1) draw2DOverlay = updateAct2Meeting(st, localT, t, impactShake);
+  else if (index === 2) draw2DOverlay = updateAct3Monday(st, localT, t, impactShake);
+  else draw2DOverlay = updateAct4MicDrop(st, localT, t, impactShake);
+
+  // 3. Render deterministic Three.js 3D frame directly onto stage canvas
+  world.renderToStage(st);
+
+  // 4. Composite crisp 2D headers, 3D-tracked speech bubbles, rubber stamps, cut flash & karaoke captions
+  if (draw2DOverlay) draw2DOverlay();
+
+  drawCutTransition(st, t, CUTS, "flash", {
+    window: 0.14,
+    color: dark ? C.yellow : C.ink,
+  });
+
+  drawSatireWordCaptions(st, t, CAPTIONS);
+});
+</script>
+</body>
+</html>

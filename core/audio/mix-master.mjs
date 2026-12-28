@@ -14,6 +14,7 @@ import path from "node:path";
 import { execFileSync } from "node:child_process";
 import { fileURLToPath } from "node:url";
 import { SR, synthBgm, synthSfx, writeWavStereo, readWavPcm } from "./synth-audio.mjs";
+import { resolveFfmpegBin } from "../render/ffmpeg.mjs";
 
 /**
  * Loads an audio file as 48 kHz stereo Float64Arrays.
@@ -32,7 +33,7 @@ export function loadAudioStereo48k(audioPath) {
 
   const tmpWav = path.join(os.tmpdir(), `explainer-norm-${process.pid}-${Date.now()}-${Math.random().toString(36).slice(2)}.wav`);
   try {
-    execFileSync("ffmpeg", ["-y", "-i", audioPath, "-ar", String(SR), "-ac", "2", "-c:a", "pcm_s16le", tmpWav], {
+    execFileSync(resolveFfmpegBin(), ["-y", "-i", audioPath, "-ar", String(SR), "-ac", "2", "-c:a", "pcm_s16le", tmpWav], {
       stdio: "ignore",
     });
     const parsed = readWavPcm(tmpWav);
@@ -211,7 +212,7 @@ export function buildMasterMix({
     try {
       writeWavStereo(preWav, { left: masterL, right: masterR }, SR);
       execFileSync(
-        "ffmpeg",
+        resolveFfmpegBin(),
         ["-y", "-i", preWav, "-af", "loudnorm=I=-14:TP=-1.5:LRA=11", "-ar", String(SR), "-ac", "2", absOut],
         { stdio: "ignore" }
       );

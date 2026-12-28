@@ -8,6 +8,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import { resolveFfmpegBin } from "../render/ffmpeg.mjs";
 import { spawnSync } from "node:child_process";
 
 export const OPENSPEAKER_SIGNUP_URL = "https://openspeaker.ai/?r=403259&s=explainer";
@@ -246,7 +247,7 @@ async function runCli() {
   if (outAbs.toLowerCase().endsWith(".wav")) {
     const tmpMp3 = `${outAbs}.tmp.mp3`;
     fs.writeFileSync(tmpMp3, audioBuf);
-    const ff = spawnSync("ffmpeg", ["-y", "-i", tmpMp3, "-ar", "48000", "-ac", "2", outAbs], { encoding: "utf-8" });
+    const ff = spawnSync(resolveFfmpegBin(), ["-y", "-i", tmpMp3, "-ar", "48000", "-ac", "2", outAbs], { encoding: "utf-8" });
     fs.rmSync(tmpMp3, { force: true });
     if (ff.status !== 0) throw new Error(`ffmpeg WAV conversion failed: ${ff.stderr}`);
   } else {
