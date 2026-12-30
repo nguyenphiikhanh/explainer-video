@@ -16,7 +16,7 @@ import { startStaticServer, REPO_ROOT } from "./server.mjs";
 import { launchHeadlessBrowser, resolveTargetUrl } from "./browser.mjs";
 import { runReadcheck } from "./readcheck.mjs";
 import { resolveFfmpegBin, getH264EncodeArgs } from "./ffmpeg.mjs";
-import { generateVoiceover } from "../audio/vieneu-tts.mjs";
+import { generateVoiceover, writeSrt } from "../audio/vieneu-tts.mjs";
 import { buildMasterMix } from "../audio/mix-master.mjs";
 
 export function createRamTempDir(prefix = "explainer-stream-") {
@@ -197,6 +197,41 @@ export async function buildStreamingFilm({
 
     checkAborted(signal);
 
+    const voiceOffset = hasExplicitCueTiming ? 0.0 : 0.25;
+    const syncedCues =
+      voiceInfo && Array.isArray(voiceInfo.cues) && voiceInfo.cues.length > 0
+        ? voiceInfo.cues.map((c) => ({
+            ...c,
+            start: Number((Number(c.start || 0) + voiceOffset).toFixed(3)),
+            end: Number((Number(c.end || 0) + voiceOffset).toFixed(3)),
+            words: Array.isArray(c.words)
+              ? c.words.map((w) => ({
+                  ...w,
+                  start: Number((Number(w.start || 0) + voiceOffset).toFixed(3)),
+                  end: Number((Number(w.end || 0) + voiceOffset).toFixed(3)),
+                }))
+              : [],
+          }))
+        : null;
+    if (syncedCues && voiceOffset > 0) {
+      const shiftedSrtPath = path.join(tmpWork, "captions-synced.srt");
+      writeSrt(syncedCues, shiftedSrtPath);
+      srtContent = fs.readFileSync(shiftedSrtPath, "utf-8");
+    }
+
+    const applySyncedCuesToPage = async (targetPage) => {
+      if (!syncedCues || syncedCues.length === 0) return;
+      await targetPage.evaluate((cues) => {
+        if (typeof window.__EXPLAINER_APPLY_SYNCED_CUES__ === "function") {
+          window.__EXPLAINER_APPLY_SYNCED_CUES__(cues);
+        } else {
+          window.__EXPLAINER_SYNCED_CUES__ = cues;
+          if (window.EXPLAINER_META) window.EXPLAINER_META.captions = cues;
+        }
+      }, syncedCues);
+    };
+    await applySyncedCuesToPage(page);
+
     let renderDuration = Number(meta.duration) || 12;
     onProgress({
       stage: "audio_mix",
@@ -210,7 +245,7 @@ export async function buildStreamingFilm({
       bgmStyle: bgmOverride || meta.bgm || "editorial_pulse",
       events: meta.events || [],
       voicePath: voiceWav && fs.existsSync(voiceWav) ? voiceWav : null,
-      voiceOffset: hasExplicitCueTiming ? 0.0 : 0.25,
+      voiceOffset,
       outWav: mixWav,
     });
     if (mixInfo.duration > renderDuration) {
@@ -327,6 +362,7 @@ export async function buildStreamingFilm({
               null,
               { timeout: 15000 }
             );
+            await applySyncedCuesToPage(wPage);
             await encodeWorkerSeg(wPage, seg);
             await wCtx.close();
           } finally {

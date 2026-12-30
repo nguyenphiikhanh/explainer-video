@@ -16,7 +16,7 @@ import { startStaticServer, REPO_ROOT, isDirectCliRun } from "./render/server.mj
 import { launchHeadlessBrowser, resolveTargetUrl } from "./render/browser.mjs";
 import { runReadcheck } from "./render/readcheck.mjs";
 import { renderExplainer } from "./render/render-video.mjs";
-import { generateVoiceover } from "./audio/vieneu-tts.mjs";
+import { generateVoiceover, writeSrt } from "./audio/vieneu-tts.mjs";
 import { buildMasterMix } from "./audio/mix-master.mjs";
 
 export async function buildCompleteFilm({
@@ -117,6 +117,26 @@ export async function buildCompleteFilm({
         });
       }
 
+      const voiceOffset = hasExplicitCueTiming ? 0.0 : 0.25;
+      const syncedCues =
+        voiceInfo && Array.isArray(voiceInfo.cues) && voiceInfo.cues.length > 0
+          ? voiceInfo.cues.map((c) => ({
+              ...c,
+              start: Number((Number(c.start || 0) + voiceOffset).toFixed(3)),
+              end: Number((Number(c.end || 0) + voiceOffset).toFixed(3)),
+              words: Array.isArray(c.words)
+                ? c.words.map((w) => ({
+                    ...w,
+                    start: Number((Number(w.start || 0) + voiceOffset).toFixed(3)),
+                    end: Number((Number(w.end || 0) + voiceOffset).toFixed(3)),
+                  }))
+                : [],
+            }))
+          : null;
+      if (syncedCues && voiceOffset > 0 && outMp4) {
+        writeSrt(syncedCues, outMp4.replace(/\.mp4$/i, ".srt"));
+      }
+
       let renderDuration = Number(meta.duration);
       if (outMp4) {
         mixWav = path.join(tmpWork, "mix.wav");
@@ -125,7 +145,7 @@ export async function buildCompleteFilm({
           bgmStyle: bgmOverride || meta.bgm || "editorial_pulse",
           events: meta.events || [],
           voicePath: voiceWav && fs.existsSync(voiceWav) ? voiceWav : null,
-          voiceOffset: hasExplicitCueTiming ? 0.0 : 0.25,
+          voiceOffset,
           outWav: mixWav,
         });
         if (mixInfo.duration > renderDuration) {
@@ -142,6 +162,7 @@ export async function buildCompleteFilm({
         outWebp,
         outPoster,
         audioPath: mixWav,
+        syncedCues,
         workers,
         browserInstance: browser,
       });

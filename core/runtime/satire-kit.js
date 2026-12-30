@@ -1675,33 +1675,119 @@ function layoutBalancedLines(ctx, words, pageIndices, fontSpec, maxW, wordGap) {
   ];
 }
 
-function resolveSatireWord(t, cue, words) {
-  const weights = words.map((w) => {
-    if (isDashSep(w)) return 0.2;
-    if (isMathOp(w)) return 3.2;
-    let wt = Math.max(2.2, w.replace(/[.,!?;:—–"“”]/g, "").length * 0.9 + 1.4);
-    if (/\.{2,}/.test(w)) wt += 4.0;
-    else if (/[.,;:]/.test(w)) wt += 2.5;
-    if (/[!?—]/.test(w)) wt += 3.8;
-    return wt;
+const VIET_DIACRITIC_RE = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+const VIET_SINGLE_SYL_RE = /^(ngh|ng|nh|ch|tr|th|ph|kh|gh|gi|qu|[bcdfghklmnpqrstvwxz])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/i;
+
+function estimateViNumSyllables(tok) {
+  const up = tok.toUpperCase();
+  if (/^X\d+$/.test(up)) return 1.1 + estimateViNumSyllables(up.slice(1));
+  if (/^\d{1,2}:\d{2}$/.test(up)) return 4.2;
+  if (/^\d+[.,]\d{3}([.,]\d{3})+$/.test(up)) return 5.2;
+  if (/^\d+[.,]\d{3}$/.test(up)) return 3.6;
+  if (/^\d+[KMB]$/.test(up)) return estimateViNumSyllables(up.slice(0, -1)) + 1.05;
+  if (/^\d+[.,]\d+$/.test(up)) {
+    const parts = up.split(/[.,]/);
+    return estimateViNumSyllables(parts[0]) + 0.9 + estimateViNumSyllables(parts[1]);
+  }
+  const digits = up.replace(/\D/g, "");
+  if (!digits) return 1.2;
+  if (digits.length === 1) return 1.05;
+  if (digits.length === 2) return 1.95;
+  if (digits.length === 3) return 2.95;
+  return Math.min(6.0, 2.2 + digits.length * 0.55);
+}
+
+function estimateSatireWordUnits(w) {
+  if (isDashSep(w)) return { speak: 0.0, pauseAfter: 0.85, isSep: true };
+  if (isMathOp(w)) return { speak: 1.35, pauseAfter: 0.1, isSep: false };
+
+  let pauseAfter = 0.0;
+  if (/(\.{2,}|…)[”"')\]\s]*$/.test(w)) pauseAfter = 1.1;
+  else if (/[!?][”"')\]\s]*$/.test(w)) pauseAfter = 1.05;
+  else if (/\.[”"')\]\s]*$/.test(w)) pauseAfter = 0.95;
+  else if (/[—–][”"')\]\s]*$/.test(w)) pauseAfter = 0.85;
+  else if (/[;:][”"')\]\s]*$/.test(w)) pauseAfter = 0.72;
+  else if (/,[”"')\]\s]*$/.test(w)) pauseAfter = 0.52;
+
+  const clean = w.replace(/^[“”"'(\[\s]+|[.,!?;:…—–“”"')\]\s]+$/g, "");
+  if (!clean) return { speak: 0.15, pauseAfter, isSep: false };
+
+  let speak = 1.0;
+  if (/\d/.test(clean)) {
+    speak = estimateViNumSyllables(clean);
+  } else if (!VIET_DIACRITIC_RE.test(clean) && clean.length >= 4 && !VIET_SINGLE_SYL_RE.test(clean)) {
+    const stripped = clean.toLowerCase().replace(/e$/, "");
+    const groups = (stripped.match(/[aeiouy]+/g) || []).length;
+    speak = Math.max(1.55, Math.min(4.2, groups * 0.95 + (clean.length >= 7 ? 0.25 : 0)));
+  } else {
+    // Vietnamese monosyllabic speech rhythm (~1.0 syllable per word, gentle +/-10% phonetic variance)
+    speak = 1.0 + clamp((clean.length - 3) * 0.04, -0.1, 0.16);
+  }
+  return { speak, pauseAfter, isSep: false };
+}
+
+function resolveSyncedCaptionCues(st, cues) {
+  const synced =
+    (st && Array.isArray(st.syncedCues) && st.syncedCues.length > 0 ? st.syncedCues : null) ||
+    (typeof window !== "undefined" && Array.isArray(window.__EXPLAINER_SYNCED_CUES__) && window.__EXPLAINER_SYNCED_CUES__.length > 0
+      ? window.__EXPLAINER_SYNCED_CUES__
+      : null);
+  if (!synced) return cues || [];
+  if (!Array.isArray(cues) || cues.length !== synced.length) return synced;
+  return synced.map((sc, i) => {
+    const orig = cues[i] || {};
+    const origWords = String(orig.text || "").trim().split(/\s+/).filter(Boolean);
+    const hasMatchingWords = Array.isArray(sc.words) && sc.words.length === origWords.length;
+    return {
+      ...orig,
+      ...sc,
+      text: hasMatchingWords ? orig.text : (sc.text || orig.text),
+    };
   });
-  const totalW = weights.reduce((a, b) => a + b, 0);
+}
+
+function resolveSatireWord(t, cue, words) {
+  // Priority 1: Use exact acoustic word timestamps generated from VieNeu-TTS waveform!
+  if (Array.isArray(cue.words) && cue.words.length === words.length) {
+    let idx = 0;
+    for (let i = 0; i < cue.words.length; i++) {
+      if (t >= cue.words[i].start) idx = i;
+      else break;
+    }
+    if (isDashSep(words[idx])) {
+      if (idx > 0 && idx + 1 < words.length && t < cue.words[idx + 1].start) idx = idx - 1;
+      else if (idx + 1 < words.length && !isDashSep(words[idx + 1])) idx = idx + 1;
+      else if (idx > 0) idx = idx - 1;
+    }
+    const wObj = cue.words[idx];
+    const wDur = Math.max(0.06, wObj.end - wObj.start);
+    return { activeIdx: idx, localP: clamp((t - wObj.start) / wDur, 0, 1) };
+  }
+
+  // Priority 2: Vietnamese monosyllabic + pause-aware timing fallback (for live preview without TTS)
+  const units = words.map((w) => estimateSatireWordUnits(w));
+  const spans = units.map((u, i) => {
+    const pAfter = i < words.length - 1 ? u.pauseAfter : 0;
+    return Math.max(0.06, u.speak + pAfter);
+  });
+  const totalW = spans.reduce((a, b) => a + b, 0) || 1;
   const cueDur = Math.max(0.2, cue.end - cue.start);
   const target = (clamp(t - cue.start, 0, cueDur) / cueDur) * totalW;
   let acc = 0;
   let chosen = 0;
   let localP = 0;
   for (let i = 0; i < words.length; i++) {
-    const nextAcc = acc + weights[i];
+    const nextAcc = acc + spans[i];
     if (target <= nextAcc || i === words.length - 1) {
       chosen = i;
-      localP = clamp((target - acc) / Math.max(0.01, weights[i]), 0, 1);
+      localP = clamp((target - acc) / Math.max(0.05, units[i].speak || spans[i]), 0, 1);
       break;
     }
     acc = nextAcc;
   }
   if (isDashSep(words[chosen])) {
-    if (chosen + 1 < words.length && !isDashSep(words[chosen + 1])) chosen++;
+    if (chosen > 0 && target < acc + spans[chosen] * 0.85) chosen--;
+    else if (chosen + 1 < words.length && !isDashSep(words[chosen + 1])) chosen++;
     else if (chosen > 0) chosen--;
   }
   return { activeIdx: chosen, localP };
@@ -1709,15 +1795,28 @@ function resolveSatireWord(t, cue, words) {
 
 export function drawSatireWordCaptions(st, t, cues) {
   if (typeof window !== "undefined" && window.location && window.location.search.includes("nocap=1")) return;
-  const active = cues.find((c) => t >= c.start && t < c.end);
-  if (!active) return;
+  const effectiveCues = resolveSyncedCaptionCues(st, cues);
+  let activeIdxCue = -1;
+  for (let i = 0; i < effectiveCues.length; i++) {
+    const c = effectiveCues[i];
+    const nextStart = i + 1 < effectiveCues.length ? effectiveCues[i + 1].start : Infinity;
+    const holdEnd = Math.min(c.end + 0.08, nextStart - 0.02);
+    if (t >= c.start && t < holdEnd) {
+      activeIdxCue = i;
+      break;
+    }
+  }
+  if (activeIdxCue < 0) return;
+  const active = effectiveCues[activeIdxCue];
+  const nextStart = activeIdxCue + 1 < effectiveCues.length ? effectiveCues[activeIdxCue + 1].start : Infinity;
+  const displayEnd = Math.min(active.end + 0.08, nextStart - 0.02);
 
   const words = String(active.text || "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return;
 
   const { ctx, W, H, safe, isPortrait } = st;
-  const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.12, 0, 1));
-  const exit = Easing.easeOutCubic(clamp((active.end - t) / 0.1, 0, 1));
+  const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.09, 0, 1));
+  const exit = Easing.easeOutCubic(clamp((displayEnd - t) / 0.09, 0, 1));
   const alpha = Math.min(enter, exit);
   const lift = lerp(10, 0, enter);
 

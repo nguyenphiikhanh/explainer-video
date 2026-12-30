@@ -490,8 +490,331 @@ async function synthesizeWithVieNeuServer({ serverUrl, scenes, defaultVoice, syn
   return { wavPaths, loadedInfo: { backend, model: "server", sampleRate: SR } };
 }
 
+const VIET_DIACRITIC_RE = /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđ]/i;
+const VIET_SINGLE_SYLLABLE_RE = /^(ngh|ng|nh|ch|tr|th|ph|kh|gh|gi|qu|[bcdfghklmnpqrstvwxz])?[aeiouy]{1,3}(ng|nh|ch|[cmnpt])?$/i;
+
+function estimateNumberSyllables(token) {
+  const up = token.toUpperCase();
+  if (/^X\d+$/.test(up)) return 1.1 + estimateNumberSyllables(up.slice(1));
+  if (/^\d{1,2}:\d{2}$/.test(up)) return 4.2;
+  if (/^\d+[.,]\d{3}([.,]\d{3})+$/.test(up)) return 5.2; // e.g. 250.000.000 -> hai trăm năm mươi triệu
+  if (/^\d+[.,]\d{3}$/.test(up)) return 3.6; // e.g. 201.000 -> hai trăm linh một nghìn
+  if (/^\d+[KMB]$/.test(up)) return estimateNumberSyllables(up.slice(0, -1)) + 1.05;
+  if (/^\d+[.,]\d+$/.test(up)) {
+    const parts = up.split(/[.,]/);
+    return estimateNumberSyllables(parts[0]) + 0.9 + estimateNumberSyllables(parts[1]);
+  }
+  const digits = up.replace(/\D/g, "");
+  if (!digits) return 1.2;
+  if (digits.length === 1) return 1.05;
+  if (digits.length === 2) return 1.95;
+  if (digits.length === 3) return 2.95;
+  return Math.min(6.0, 2.2 + digits.length * 0.55);
+}
+
 /**
- * Stitches per-scene WAV files into a single 48kHz stereo WAV and returns exact cue timestamps.
+ * Estimates Vietnamese spoken syllable weight + post-word pause weight.
+ * Vietnamese words are predominantly monosyllabic (~1 syllable each), unlike English letter-length heuristics.
+ */
+export function estimateVietnameseWordWeight(rawWord) {
+  const w = String(rawWord || "").trim();
+  if (!w) return { speak: 0.0, pauseAfter: 0.0, isSep: true };
+  if (/^[—–\-]+$/.test(w)) return { speak: 0.0, pauseAfter: 0.85, isSep: true };
+  if (/^[×=+\-÷/]$/.test(w)) return { speak: 1.35, pauseAfter: 0.1, isSep: false };
+
+  let pauseAfter = 0.0;
+  if (/(\.{2,}|…)[”"')\]\s]*$/.test(w)) pauseAfter = 1.1;
+  else if (/[!?][”"')\]\s]*$/.test(w)) pauseAfter = 1.05;
+  else if (/\.[”"')\]\s]*$/.test(w)) pauseAfter = 0.95;
+  else if (/[—–][”"')\]\s]*$/.test(w)) pauseAfter = 0.85;
+  else if (/[;:][”"')\]\s]*$/.test(w)) pauseAfter = 0.72;
+  else if (/,[”"')\]\s]*$/.test(w)) pauseAfter = 0.52;
+
+  const clean = w.replace(/^[“”"'(\[\s]+|[.,!?;:…—–“”"')\]\s]+$/g, "");
+  if (!clean) return { speak: 0.15, pauseAfter, isSep: false };
+
+  let speak = 1.0;
+  if (/\d/.test(clean)) {
+    speak = estimateNumberSyllables(clean);
+  } else if (clean.includes("-") || clean.includes("/")) {
+    const parts = clean.split(/[-/]+/).filter(Boolean);
+    speak = parts.reduce((acc, p) => acc + estimateVietnameseWordWeight(p).speak, 0);
+  } else if (!VIET_DIACRITIC_RE.test(clean) && clean.length >= 4 && !VIET_SINGLE_SYLLABLE_RE.test(clean)) {
+    // Foreign / English loanword spoken in Vietnamese (e.g. laptop, deadline, facebook, zalo, startup)
+    const stripped = clean.toLowerCase().replace(/e$/, "");
+    const groups = (stripped.match(/[aeiouy]+/g) || []).length;
+    speak = Math.max(1.55, Math.min(4.2, groups * 0.95 + (clean.length >= 7 ? 0.25 : 0)));
+  } else {
+    // Monosyllabic Vietnamese word: tight [0.90 .. 1.16] band around 1.0 syllable!
+    speak = 1.0 + Math.max(-0.1, Math.min(0.16, (clean.length - 3) * 0.04));
+  }
+
+  return { speak, pauseAfter, isSep: false };
+}
+
+/**
+ * Trims excess leading/trailing silence from raw TTS WAVs while preserving natural micro-pads
+ * and leaving steady synthetic/mock signals completely untouched.
+ */
+function trimEdgeSilence(audio, sr = SR) {
+  const n = audio.frames;
+  if (!n || n < Math.round(sr * 0.08)) return audio;
+
+  const win = Math.max(1, Math.round(sr * 0.01)); // 10ms frames
+  const numFrames = Math.floor(n / win);
+  if (numFrames < 4) return audio;
+
+  const rms = new Float64Array(numFrames);
+  let peakRms = 0;
+  for (let f = 0; f < numFrames; f++) {
+    let sq = 0;
+    const base = f * win;
+    for (let i = 0; i < win; i++) {
+      const m = 0.5 * (audio.left[base + i] + audio.right[base + i]);
+      sq += m * m;
+    }
+    const v = Math.sqrt(sq / win);
+    rms[f] = v;
+    if (v > peakRms) peakRms = v;
+  }
+
+  if (peakRms < 0.002) return audio;
+  const thresh = Math.max(peakRms * 0.038, 0.0045);
+
+  let firstVoice = 0;
+  while (firstVoice < numFrames && rms[firstVoice] < thresh) firstVoice++;
+  let lastVoice = numFrames - 1;
+  while (lastVoice > firstVoice && rms[lastVoice] < thresh) lastVoice--;
+
+  if (firstVoice >= numFrames) return audio;
+
+  const leadPad = Math.round(sr * 0.018);
+  const tailPad = Math.round(sr * 0.045);
+  const startSample = Math.max(0, firstVoice * win - leadPad);
+  const endSample = Math.min(n, (lastVoice + 1) * win + tailPad);
+
+  // If virtually no edge silence to trim (e.g. steady test waveform), return original exact buffer
+  if (startSample < Math.round(sr * 0.025) && n - endSample < Math.round(sr * 0.045)) {
+    return audio;
+  }
+
+  const outLen = Math.max(1, endSample - startSample);
+  const left = new Float64Array(outLen);
+  const right = new Float64Array(outLen);
+  for (let i = 0; i < outLen; i++) {
+    left[i] = audio.left[startSample + i];
+    right[i] = audio.right[startSample + i];
+  }
+
+  // Smooth 8ms fade-in and 14ms fade-out on trimmed edges to avoid clicks
+  const fadeInN = Math.min(outLen, Math.round(sr * 0.008));
+  if (startSample > 0) {
+    for (let i = 0; i < fadeInN; i++) {
+      const g = i / fadeInN;
+      left[i] *= g;
+      right[i] *= g;
+    }
+  }
+  const fadeOutN = Math.min(outLen, Math.round(sr * 0.014));
+  if (endSample < n) {
+    for (let i = 0; i < fadeOutN; i++) {
+      const g = i / fadeOutN;
+      left[outLen - 1 - i] *= g;
+      right[outLen - 1 - i] *= g;
+    }
+  }
+
+  return { left, right, frames: outLen, sampleRate: sr };
+}
+
+/**
+ * Pure-Node.js Acoustic Speech-Envelope Word Aligner:
+ * 1. Measures 15ms vocal energy envelope & detects real intra-sentence silence pauses.
+ * 2. Matches clause punctuation breaks (`,`, `—`, `;`, `:`, `.`, `!`, `?`) to real acoustic silence dips.
+ * 3. Distributes Vietnamese syllable-weighted words across each clause's cumulative speech-activity CDF.
+ */
+function alignCueWordsAcoustically(audio, cueStartSec, text, sr = SR) {
+  const tokens = String(text || "").trim().split(/\s+/).filter(Boolean);
+  if (!tokens.length || !audio || !audio.frames) return [];
+
+  const durSec = audio.frames / sr;
+  const hop = Math.max(1, Math.round(sr * 0.015)); // 15ms frame resolution
+  const nF = Math.max(1, Math.floor(audio.frames / hop));
+  const rms = new Float64Array(nF);
+  const sortedRms = [];
+
+  for (let f = 0; f < nF; f++) {
+    let sq = 0;
+    const base = f * hop;
+    const end = Math.min(audio.frames, base + hop);
+    for (let i = base; i < end; i++) {
+      const m = 0.5 * (audio.left[i] + audio.right[i]);
+      sq += m * m;
+    }
+    const v = Math.sqrt(sq / Math.max(1, end - base));
+    rms[f] = v;
+    sortedRms.push(v);
+  }
+  sortedRms.sort((a, b) => a - b);
+  const refRms = sortedRms[Math.min(sortedRms.length - 1, Math.floor(sortedRms.length * 0.94))] || 0.01;
+  const silenceThresh = Math.max(refRms * 0.095, 0.004);
+  const voiceThresh = Math.max(refRms * 0.055, 0.003);
+
+  // Locate active speech start & end inside clip
+  let onsetF = 0;
+  while (onsetF < nF - 1 && rms[onsetF] < voiceThresh) onsetF++;
+  let offsetF = nF - 1;
+  while (offsetF > onsetF && rms[offsetF] < voiceThresh) offsetF--;
+
+  const activeStartSec = (onsetF * hop) / sr;
+  const activeEndSec = Math.min(durSec, ((offsetF + 1) * hop) / sr);
+  const activeDur = Math.max(0.15, activeEndSec - activeStartSec);
+
+  // Smooth speech activity density per frame (voiced speech ~ 0.6..1.35, pauses ~ 0.03)
+  const act = new Float64Array(nF);
+  for (let f = 0; f < nF; f++) {
+    if (rms[f] <= silenceThresh * 0.75) {
+      act[f] = 0.03;
+    } else {
+      const norm = rms[f] / Math.max(0.001, refRms * 0.42);
+      act[f] = Math.min(1.4, Math.max(0.32, Math.pow(norm, 0.45)));
+    }
+  }
+
+  // Detect internal silence valleys >= 90ms (6 frames) to anchor clause pauses
+  const valleys = [];
+  let inSil = false;
+  let silStart = 0;
+  for (let f = onsetF + 2; f < offsetF - 2; f++) {
+    if (rms[f] < silenceThresh) {
+      if (!inSil) {
+        inSil = true;
+        silStart = f;
+      }
+    } else if (inSil) {
+      const len = f - silStart;
+      if (len >= 6) {
+        const s0 = (silStart * hop) / sr;
+        const s1 = (f * hop) / sr;
+        valleys.push({ startSec: s0, endSec: s1, midSec: (s0 + s1) * 0.5, durSec: s1 - s0 });
+      }
+      inSil = false;
+    }
+  }
+
+  // Compute Vietnamese syllable weights & find internal clause break positions
+  const meta = tokens.map((tok) => estimateVietnameseWordWeight(tok));
+  const totalUnit = meta.reduce((acc, m, idx) => acc + m.speak + (idx < meta.length - 1 ? m.pauseAfter : 0), 0) || 1;
+
+  const breakIndices = [];
+  let cumBeforeBreak = 0;
+  for (let i = 0; i < tokens.length - 1; i++) {
+    cumBeforeBreak += meta[i].speak;
+    if (meta[i].pauseAfter >= 0.5) {
+      const frac = (cumBeforeBreak + meta[i].pauseAfter * 0.5) / totalUnit;
+      breakIndices.push({ wordIdx: i, expectedSec: activeStartSec + frac * activeDur, pauseWeight: meta[i].pauseAfter });
+    }
+    cumBeforeBreak += meta[i].pauseAfter;
+  }
+
+  // Monotonically match internal punctuation breaks to real acoustic pause valleys
+  const anchors = [{ wordIdx: -1, pauseStart: activeStartSec, pauseEnd: activeStartSec }];
+  let minValleyTime = activeStartSec + 0.12;
+  for (const brk of breakIndices) {
+    const windowSec = Math.max(0.35, activeDur * 0.24);
+    let best = null;
+    let bestScore = -Infinity;
+    for (const v of valleys) {
+      if (v.startSec < minValleyTime) continue;
+      const dist = Math.abs(v.midSec - brk.expectedSec);
+      if (dist > windowSec) continue;
+      const score = v.durSec * 2.5 - dist * 1.4;
+      if (score > bestScore) {
+        bestScore = score;
+        best = v;
+      }
+    }
+    if (best) {
+      anchors.push({ wordIdx: brk.wordIdx, pauseStart: best.startSec, pauseEnd: best.endSec });
+      minValleyTime = best.endSec + 0.08;
+    }
+  }
+  anchors.push({ wordIdx: tokens.length - 1, pauseStart: activeEndSec, pauseEnd: activeEndSec });
+
+  // Helper: map fraction u in [0, 1] through speech-activity CDF on [segStartSec, segEndSec]
+  const mapSpanByActivity = (segStartSec, segEndSec, fractions) => {
+    const f0 = Math.max(0, Math.min(nF - 1, Math.floor((segStartSec * sr) / hop)));
+    const f1 = Math.max(f0 + 1, Math.min(nF, Math.ceil((segEndSec * sr) / hop)));
+    const cdf = new Float64Array(f1 - f0 + 1);
+    for (let k = 0; k < f1 - f0; k++) {
+      cdf[k + 1] = cdf[k] + act[f0 + k];
+    }
+    const sumAct = cdf[cdf.length - 1] || 1;
+    const span = Math.max(0.05, segEndSec - segStartSec);
+
+    return fractions.map((u) => {
+      const target = Math.max(0, Math.min(1, u)) * sumAct;
+      let lo = 0;
+      let hi = cdf.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cdf[mid] < target) lo = mid + 1;
+        else hi = mid;
+      }
+      const idx = Math.max(1, lo);
+      const prev = cdf[idx - 1];
+      const next = cdf[idx];
+      const fracInBin = next > prev ? (target - prev) / (next - prev) : 0;
+      const framePos = (idx - 1 + fracInBin) / Math.max(1, f1 - f0);
+      return segStartSec + framePos * span;
+    });
+  };
+
+  // Allocate word [start, end] inside each matched clause span!
+  const result = new Array(tokens.length);
+  for (let a = 0; a < anchors.length - 1; a++) {
+    const startW = anchors[a].wordIdx + 1;
+    const endW = anchors[a + 1].wordIdx;
+    if (startW > endW) continue;
+
+    const spanStart = anchors[a].pauseEnd;
+    const spanEnd = Math.max(spanStart + 0.06, anchors[a + 1].pauseStart);
+
+    // Build boundary fractions for words[startW..endW]
+    const weights = [];
+    for (let wi = startW; wi <= endW; wi++) {
+      const m = meta[wi];
+      // Dash separators take near-zero speaking time; words absorb their own syllable weight + minor unanchored internal pause
+      const isLastInSpan = wi === endW;
+      const w = m.isSep ? 0.08 : m.speak + (isLastInSpan ? 0 : m.pauseAfter * 0.45);
+      weights.push(Math.max(0.05, w));
+    }
+    const sumW = weights.reduce((s, v) => s + v, 0) || 1;
+    const fracs = [0];
+    let acc = 0;
+    for (const w of weights) {
+      acc += w;
+      fracs.push(acc / sumW);
+    }
+
+    const times = mapSpanByActivity(spanStart, spanEnd, fracs);
+    for (let k = 0; k <= endW - startW; k++) {
+      const wi = startW + k;
+      const wStart = cueStartSec + times[k];
+      const wEnd = cueStartSec + Math.max(times[k] + 0.04, times[k + 1]);
+      result[wi] = {
+        text: tokens[wi],
+        start: Number(wStart.toFixed(3)),
+        end: Number(wEnd.toFixed(3)),
+      };
+    }
+  }
+
+  return result;
+}
+
+/**
+ * Stitches per-scene WAV files into a single 48kHz stereo WAV and returns exact cue & word timestamps.
  */
 function stitchSceneWavs(wavPaths, scenes, outWav) {
   const segments = [];
@@ -503,6 +826,7 @@ function stitchSceneWavs(wavPaths, scenes, outWav) {
     if (!audio || audio.sampleRate !== SR) {
       audio = loadAudioStereo48k(wavPath);
     }
+    audio = trimEdgeSilence(audio, SR);
     const targetStart = scenes[i].start !== null && scenes[i].start !== undefined
       ? Math.max(0, Math.round(scenes[i].start * SR))
       : cursorFrame;
@@ -523,12 +847,13 @@ function stitchSceneWavs(wavPaths, scenes, outWav) {
     right.set(seg.audio.right, seg.startFrame);
     const start = Number((seg.startFrame / SR).toFixed(3));
     const end = Number(Math.max(seg.endFrame / SR, start + 0.35).toFixed(3));
+    const words = alignCueWordsAcoustically(seg.audio, start, seg.scene.narration, SR);
     cues.push({
       start,
       end,
       text: seg.scene.narration,
       voice: seg.scene.voice,
-      words: [],
+      words,
     });
   }
 
@@ -687,7 +1012,7 @@ export async function generateVoiceover({
     voice: resolvedVoice,
     duration,
     cues,
-    words: [],
+    words: cues.flatMap((c) => (Array.isArray(c.words) ? c.words : [])),
     ...(fallbackReason ? { fallbackReason } : {}),
   };
 

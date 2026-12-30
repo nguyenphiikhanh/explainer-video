@@ -47,6 +47,7 @@ export class ExplainerStage {
     this.currentTime = 0;
     this.playing = !this.captureMode;
     this.frameTexts = [];
+    this.syncedCues = null;
     this.renderCallback = null;
     this._rafId = null;
     this._lastWallMs = null;
@@ -175,6 +176,13 @@ export class ExplainerStage {
     window.STAGE = this;
     window.seekTo = (t) => this.seekTo(t);
     window.render = (t) => this.seekTo(t);
+    window.__EXPLAINER_APPLY_SYNCED_CUES__ = (cues) => {
+      if (!Array.isArray(cues) || cues.length === 0) return;
+      this.syncedCues = cues;
+      window.__EXPLAINER_SYNCED_CUES__ = cues;
+      if (this.meta) this.meta.captions = cues;
+      if (this.renderCallback) this.seekTo(this.currentTime);
+    };
     window.__EXPLAINER_READCHECK__ = (t) => {
       if (typeof t === "number") this.seekTo(t);
       const allTexts = this.frameTexts.slice();

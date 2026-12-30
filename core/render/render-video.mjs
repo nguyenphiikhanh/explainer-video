@@ -29,6 +29,7 @@ export async function renderExplainer({
   posterTime = null,
   posterWidth = 960,
   audioPath = null,
+  syncedCues = null,
   workers = 1,
   browserInstance = null,
 } = {}) {
@@ -55,6 +56,19 @@ export async function renderExplainer({
     await page.waitForFunction(() => window.READY === true && typeof window.seekTo === "function", null, {
       timeout: 15000,
     });
+
+    const applySyncedCuesToPage = async (targetPage) => {
+      if (!Array.isArray(syncedCues) || syncedCues.length === 0) return;
+      await targetPage.evaluate((cues) => {
+        if (typeof window.__EXPLAINER_APPLY_SYNCED_CUES__ === "function") {
+          window.__EXPLAINER_APPLY_SYNCED_CUES__(cues);
+        } else {
+          window.__EXPLAINER_SYNCED_CUES__ = cues;
+          if (window.EXPLAINER_META) window.EXPLAINER_META.captions = cues;
+        }
+      }, syncedCues);
+    };
+    await applySyncedCuesToPage(page);
 
     const pageMeta = await page.evaluate(() => ({
       duration: window.DUR || (window.EXPLAINER_META && window.EXPLAINER_META.duration) || 12,
@@ -223,6 +237,7 @@ export async function renderExplainer({
                   null,
                   { timeout: 15000 }
                 );
+                await applySyncedCuesToPage(wPage);
                 await encodeSegment(wPage, seg.startF, seg.endF, seg.path, 2);
                 await wCtx.close();
               } finally {

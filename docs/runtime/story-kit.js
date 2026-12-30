@@ -1423,28 +1423,59 @@ function layoutBalancedPageLines(ctx, words, pageIndices, fontSpec, maxW, wordGa
   ];
 }
 
+function resolveSyncedStoryCues(st, cues) {
+  const synced =
+    (st && Array.isArray(st.syncedCues) && st.syncedCues.length > 0 ? st.syncedCues : null) ||
+    (typeof window !== "undefined" && Array.isArray(window.__EXPLAINER_SYNCED_CUES__) && window.__EXPLAINER_SYNCED_CUES__.length > 0
+      ? window.__EXPLAINER_SYNCED_CUES__
+      : null);
+  if (!synced) return cues || [];
+  if (!Array.isArray(cues) || cues.length !== synced.length) return synced;
+  return synced.map((sc, i) => {
+    const orig = cues[i] || {};
+    const origWords = String(orig.text || "").trim().split(/\s+/).filter(Boolean);
+    const hasMatchingWords = Array.isArray(sc.words) && sc.words.length === origWords.length;
+    return {
+      ...orig,
+      ...sc,
+      text: hasMatchingWords ? orig.text : (sc.text || orig.text),
+    };
+  });
+}
+
 function resolveActiveWord(t, cue, words) {
   if (Array.isArray(cue.words) && cue.words.length === words.length) {
     let idx = 0;
     for (let i = 0; i < cue.words.length; i++) {
       if (t >= cue.words[i].start) idx = i;
+      else break;
     }
-    const wDur = Math.max(0.08, cue.words[idx].end - cue.words[idx].start);
+    if (isDashSeparator(words[idx])) {
+      if (idx > 0 && idx + 1 < words.length && t < cue.words[idx + 1].start) idx = idx - 1;
+      else if (idx + 1 < words.length && !isDashSeparator(words[idx + 1])) idx = idx + 1;
+      else if (idx > 0) idx = idx - 1;
+    }
+    const wDur = Math.max(0.06, cue.words[idx].end - cue.words[idx].start);
     return { activeIdx: idx, localP: clamp((t - cue.words[idx].start) / wDur, 0, 1) };
   }
 
-  const weights = words.map((w) => {
-    if (isDashSeparator(w)) return 0.2;
-    if (isMathOperator(w)) return 3.4;
-    let wt = Math.max(2.2, w.replace(/[.,!?;:—–"“”]/g, "").length * 0.9 + 1.4);
-    if (/\.{2,}/.test(w)) wt += 4.2;
-    else if (/[.,;:]/.test(w)) wt += 2.6;
-    if (/[!?—]/.test(w)) wt += 3.8;
-    if (/\d+\/\d+/.test(w)) wt += 4.8;
-    if (/\d{2,}\.\d{3}/.test(w)) wt += 6.2;
+  const weights = words.map((w, i) => {
+    if (isDashSeparator(w)) return 0.85;
+    if (isMathOperator(w)) return 1.35;
+    const clean = w.replace(/^[“”"'(\[\s]+|[.,!?;:…—–“”"')\]\s]+$/g, "");
+    let wt = 1.0 + clamp((clean.length - 3) * 0.04, -0.1, 0.16);
+    if (/\d+\/\d+/.test(w)) wt = 2.8;
+    else if (/\d{2,}\.\d{3}/.test(w)) wt = 4.6;
+    else if (/\d/.test(clean)) wt = Math.max(1.2, clean.replace(/\D/g, "").length * 0.95);
+    if (i < words.length - 1) {
+      if (/\.{2,}|…/.test(w)) wt += 1.1;
+      else if (/[.!?]/.test(w)) wt += 1.0;
+      else if (/[—–]/.test(w)) wt += 0.85;
+      else if (/[,;:]/.test(w)) wt += 0.55;
+    }
     return wt;
   });
-  const totalW = weights.reduce((a, b) => a + b, 0);
+  const totalW = weights.reduce((a, b) => a + b, 0) || 1;
   const cueDur = Math.max(0.2, cue.end - cue.start);
   const elapsed = clamp(t - cue.start, 0, cueDur);
   const target = (elapsed / cueDur) * totalW;
@@ -1456,13 +1487,14 @@ function resolveActiveWord(t, cue, words) {
     const nextAcc = acc + weights[i];
     if (target <= nextAcc || i === words.length - 1) {
       chosen = i;
-      localP = clamp((target - acc) / Math.max(0.01, weights[i]), 0, 1);
+      localP = clamp((target - acc) / Math.max(0.05, weights[i]), 0, 1);
       break;
     }
     acc = nextAcc;
   }
   if (isDashSeparator(words[chosen])) {
-    if (chosen + 1 < words.length && !isDashSeparator(words[chosen + 1])) chosen++;
+    if (chosen > 0 && target < acc + weights[chosen] * 0.85) chosen--;
+    else if (chosen + 1 < words.length && !isDashSeparator(words[chosen + 1])) chosen++;
     else if (chosen > 0) chosen--;
   }
   return { activeIdx: chosen, localP };
@@ -1470,15 +1502,28 @@ function resolveActiveWord(t, cue, words) {
 
 export function drawStoryWordCaptions(st, t, cues) {
   if (typeof window !== "undefined" && window.location && window.location.search.includes("nocap=1")) return;
-  const active = cues.find((c) => t >= c.start && t < c.end);
-  if (!active) return;
+  const effectiveCues = resolveSyncedStoryCues(st, cues);
+  let activeIdxCue = -1;
+  for (let i = 0; i < effectiveCues.length; i++) {
+    const c = effectiveCues[i];
+    const nextStart = i + 1 < effectiveCues.length ? effectiveCues[i + 1].start : Infinity;
+    const holdEnd = Math.min(c.end + 0.08, nextStart - 0.02);
+    if (t >= c.start && t < holdEnd) {
+      activeIdxCue = i;
+      break;
+    }
+  }
+  if (activeIdxCue < 0) return;
+  const active = effectiveCues[activeIdxCue];
+  const nextStart = activeIdxCue + 1 < effectiveCues.length ? effectiveCues[activeIdxCue + 1].start : Infinity;
+  const displayEnd = Math.min(active.end + 0.08, nextStart - 0.02);
 
   const words = String(active.text || "").trim().split(/\s+/).filter(Boolean);
   if (!words.length) return;
 
   const { ctx, W, H, safe, isPortrait } = st;
-  const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.14, 0, 1));
-  const exit = Easing.easeOutCubic(clamp((active.end - t) / 0.12, 0, 1));
+  const enter = Easing.easeOutCubic(clamp((t - active.start) / 0.09, 0, 1));
+  const exit = Easing.easeOutCubic(clamp((displayEnd - t) / 0.09, 0, 1));
   const alpha = Math.min(enter, exit);
   const lift = lerp(10, 0, enter);
 
