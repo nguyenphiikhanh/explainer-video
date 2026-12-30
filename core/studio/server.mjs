@@ -1239,7 +1239,7 @@ export function startStudioServer({
   });
 }
 
-if (isDirectCliRun(import.meta.url)) {
+if (isDirectCliRun(import.meta.url) || process.env.STUDIO_AUTOSTART === "1") {
   const args = process.argv.slice(2);
   const getOpt = (f, d = null) => {
     const i = args.indexOf(f);

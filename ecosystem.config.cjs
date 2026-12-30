@@ -46,6 +46,7 @@ module.exports = {
       error_file: path.join(__dirname, "logs", "studio-error.log"),
       env: {
         NODE_ENV: "development",
+        STUDIO_AUTOSTART: "1",
         STUDIO_HOST: "127.0.0.1",
         STUDIO_PORT: 4177,
         STUDIO_MAX_CONCURRENT: 1,
@@ -56,6 +57,7 @@ module.exports = {
       },
       env_production: {
         NODE_ENV: "production",
+        STUDIO_AUTOSTART: "1",
         STUDIO_HOST: "127.0.0.1",
         STUDIO_PORT: 4177,
         STUDIO_MAX_CONCURRENT: 1,

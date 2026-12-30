@@ -13,16 +13,23 @@ const __dirname = path.dirname(fileURLToPath(import.meta.url));
 export const REPO_ROOT = path.resolve(__dirname, "../..");
 
 export function isDirectCliRun(importMetaUrl) {
-  if (!process.argv[1]) return false;
   const selfAbs = path.resolve(fileURLToPath(importMetaUrl));
-  const argAbs = path.resolve(process.argv[1]);
-  try {
-    return fs.realpathSync(selfAbs) === fs.realpathSync(argAbs);
-  } catch {
-    return process.platform === "win32"
-      ? selfAbs.toLowerCase() === argAbs.toLowerCase()
-      : selfAbs === argAbs;
+  const candidates = [process.argv[1], process.env.pm_exec_path].filter(Boolean);
+  for (const cand of candidates) {
+    const argAbs = path.resolve(cand);
+    try {
+      if (fs.realpathSync(selfAbs) === fs.realpathSync(argAbs)) return true;
+    } catch {
+      if (
+        process.platform === "win32"
+          ? selfAbs.toLowerCase() === argAbs.toLowerCase()
+          : selfAbs === argAbs
+      ) {
+        return true;
+      }
+    }
   }
+  return false;
 }
 
 const MIME_TYPES = {
