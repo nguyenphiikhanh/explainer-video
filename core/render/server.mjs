@@ -72,6 +72,12 @@ export function startStaticServer({ rootDir = REPO_ROOT, extraMount = null, port
       }
 
       if (fs.existsSync(targetPath) && fs.statSync(targetPath).isDirectory()) {
+        if (!pathname.endsWith("/")) {
+          const qs = parsed.search || "";
+          res.writeHead(302, { Location: `${pathname}/${qs}` });
+          res.end();
+          return;
+        }
         targetPath = path.join(targetPath, "index.html");
       }
 
@@ -109,8 +115,34 @@ export function startStaticServer({ rootDir = REPO_ROOT, extraMount = null, port
 
       const ext = path.extname(targetPath).toLowerCase();
       const mime = MIME_TYPES[ext] || "application/octet-stream";
+      const stat = fs.statSync(targetPath);
+      const totalSize = stat.size;
+      const rangeHeader = req.headers.range;
+
+      if (rangeHeader && totalSize > 0) {
+        const match = /^bytes=(\d*)-(\d*)$/.exec(String(rangeHeader).trim());
+        if (match) {
+          const start = match[1] ? Number(match[1]) : 0;
+          const end = match[2] ? Math.min(Number(match[2]), totalSize - 1) : totalSize - 1;
+          if (Number.isFinite(start) && Number.isFinite(end) && start <= end && start < totalSize) {
+            res.writeHead(206, {
+              "Content-Type": mime,
+              "Content-Range": `bytes ${start}-${end}/${totalSize}`,
+              "Accept-Ranges": "bytes",
+              "Content-Length": String(end - start + 1),
+              "Cache-Control": "no-store",
+              "Access-Control-Allow-Origin": "*",
+            });
+            fs.createReadStream(targetPath, { start, end }).pipe(res);
+            return;
+          }
+        }
+      }
+
       res.writeHead(200, {
         "Content-Type": mime,
+        "Content-Length": String(totalSize),
+        "Accept-Ranges": "bytes",
         "Cache-Control": "no-store",
         "Access-Control-Allow-Origin": "*",
       });

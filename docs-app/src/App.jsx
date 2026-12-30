@@ -269,7 +269,7 @@ npm run tts:download`}
             <div>
               <h2>33 Giọng đọc 3 miền, BGM &amp; Foley SFX</h2>
               <p className="section-desc">
-                Lọc nhanh toàn bộ 33 giọng dựng sẵn của VieNeu-TTS-Rust hoặc tra cứu bằng CLI qua <code>npm run tts:voices</code>.
+                Nghe thử trực tiếp từng giọng đọc hoặc bấm <strong>Nghe thử giọng ngẫu nhiên</strong>, sau đó chép cờ <code>--voice</code> dùng ngay.
               </p>
             </div>
           </div>
