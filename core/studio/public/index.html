@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="vi" data-theme="dark">
+
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Explainer Mini Studio · Codex + MCP Zero-Disk Stream</title>
+  <link rel="icon" type="image/svg+xml" href="/logo.svg" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+
+<body>
+  <!-- ==================== ACCESS KEY LOGIN GATE ==================== -->
+  <div class="auth-gate" id="auth-gate">
+    <div class="auth-card">
+      <div class="auth-brand">
+        <img src="/logo.svg" alt="Logo" class="auth-logo" />
+        <div>
+          <h1>Explainer Mini Studio</h1>
+          <p>Codex + MCP · Stream MP4 trực tiếp · Không lưu trên server</p>
+        </div>
+      </div>
+
+      <div class="auth-notice">
+        <strong>🔒 Đăng nhập bằng Access Key</strong>
+        <span>Mỗi key chỉ được phép đăng nhập <strong>1 lần duy nhất</strong>.</span>
+      </div>
+
+      <form id="auth-form" class="auth-form" autocomplete="off">
+        <label for="auth-key-input">Access Key</label>
+        <div class="auth-input-row">
+          <input id="auth-key-input" type="password" class="input auth-input"
+            placeholder="Nhập Access Key (vd: evs_...)" required />
+          <button type="button" class="btn btn-ghost btn-sm" id="btn-toggle-key" title="Hiện / ẩn key">👁</button>
+        </div>
+        <div class="auth-error" id="auth-error" hidden></div>
+        <button type="submit" class="btn btn-primary btn-lg auth-submit" id="btn-auth-submit">
+          🔑 Đăng nhập vào Studio
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <div id="studio-app" hidden>
+    <header class="topbar">
+      <div class="brand">
+        <img src="/logo.svg" alt="Logo" class="brand-logo" />
+        <div>
+          <div class="brand-title">Explainer Mini Studio</div>
+          <div class="brand-sub">Codex CLI + MCP Server · Stream MP4 trực tiếp · Không lưu trên server</div>
+        </div>
+      </div>
+
+      <div class="topbar-right">
+        <span class="status-pill ok" id="server-busy-pill">● Máy chủ rảnh</span>
+        <span class="status-pill" id="codex-pill">Đang kiểm tra Codex...</span>
+        <span class="status-pill pill-teal">RAM Stream · 0 file đĩa</span>
+        <span class="status-pill" id="auth-user-pill" hidden>🔑 Key</span>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-mcp-help">⚙ Kết nối MCP</button>
+        <button type="button" class="btn btn-ghost btn-sm" id="btn-theme" title="Đổi giao diện Sáng / Tối">☀
+          Sáng</button>
+        <button type="button" class="btn btn-danger btn-sm" id="btn-logout" title="Đăng xuất khỏi phiên hiện tại">Đăng
+          xuất</button>
+      </div>
+    </header>
+
+    <!-- LIVE SERVER BUSY BANNER (shown automatically whenever another render is running) -->
+    <div class="busy-banner" id="busy-banner" hidden>
+      <span class="busy-dot"></span>
+      <div class="busy-text" id="busy-banner-text">
+        Hiện đang có tiến trình render video khác. Vui lòng chờ đợi — yêu cầu mới sẽ tự động xếp vào hàng đợi.
+      </div>
+      <span class="busy-meta" id="busy-banner-meta"></span>
+    </div>
+
+    <main class="studio-grid">
+      <!-- ==================== LEFT: CONTROLS ==================== -->
+      <section class="panel controls-col">
+        <!-- 1. VOICE PICKER -->
+        <div class="card">
+          <div class="card-head">
+            <h2><span class="step-badge">1</span> Chọn giọng đọc <span class="muted-count" id="voice-total">(33
+                giọng)</span></h2>
+            <div class="voice-selected-chip" id="selected-voice-chip">
+              <span id="selected-voice-name">Tiến Đạt</span>
+              <code id="selected-voice-id">tien_dat</code>
+              <button type="button" class="btn-icon" id="btn-audition-selected" title="Nghe thử giọng đang chọn">▶ Nghe
+                thử</button>
+            </div>
+          </div>
+
+          <div class="voice-filters">
+            <input type="search" id="voice-search" class="input"
+              placeholder="Tìm giọng (vd: hai_dang, thuc_doan, adam_bua)..." />
+            <select id="filter-region" class="select">
+              <option value="all">Tất cả miền</option>
+              <option value="Bắc">Miền Bắc</option>
+              <option value="Nam">Miền Nam</option>
+              <option value="Trung">Miền Trung</option>
+            </select>
+            <select id="filter-gender" class="select">
+              <option value="all">Nam &amp; Nữ</option>
+              <option value="male">Giọng Nam</option>
+              <option value="female">Giọng Nữ</option>
+            </select>
+            <select id="filter-style" class="select">
+              <option value="all">Mọi phong cách</option>
+              <option value="tu_nhien">Tự nhiên</option>
+              <option value="doc_truyen">Đọc truyện</option>
+              <option value="tin_tuc">Tin tức</option>
+            </select>
+          </div>
+
+          <div class="voice-list" id="voice-list"></div>
+          <audio id="voice-audio" preload="none" hidden></audio>
+        </div>
+
+        <!-- 2. STYLE PICKER -->
+        <div class="card">
+          <div class="card-head">
+            <h2><span class="step-badge">2</span> Chọn Style video <span class="muted-count" id="style-total">(9
+                style)</span></h2>
+            <span class="selected-style-pill">Đang chọn: <code id="selected-style-id">vn-story-shorts</code></span>
+          </div>
+          <div class="style-grid" id="style-grid"></div>
+        </div>
+
+        <!-- 3. SCRIPT & PARAMETERS -->
+        <div class="card">
+          <div class="card-head">
+            <h2><span class="step-badge">3</span> Nội dung kịch bản &amp; Thông số</h2>
+            <div class="sample-chips">
+              <button type="button" class="chip-btn" data-sample="story">Mẫu: Chuyện ngắn</button>
+              <button type="button" class="chip-btn" data-sample="satire">Mẫu: Cà khịa</button>
+              <button type="button" class="chip-btn" data-sample="news">Mẫu: Bản tin</button>
+            </div>
+          </div>
+
+          <textarea id="content-input" class="textarea" rows="6"
+            placeholder="Nhập câu chuyện, lời thoại, hoặc ý tưởng video của bạn tại đây..."></textarea>
+
+          <div class="content-meta">
+            <span id="content-stats">0 ký tự · 0 từ · ước lượng ~0s</span>
+            <button type="button" class="link-btn" id="btn-clear-content">Xoá nội dung</button>
+          </div>
+
+          <div class="params-grid">
+            <label class="field">
+              <span>Tỷ lệ khung hình</span>
+              <select id="opt-aspect" class="select">
+                <option value="9:16" selected>9:16 · Shorts / TikTok / Reels</option>
+                <option value="16:9">16:9 · YouTube ngang</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>FPS</span>
+              <select id="opt-fps" class="select">
+                <option value="24">24 fps (Nhanh)</option>
+                <option value="30" selected>30 fps (Chuẩn)</option>
+                <option value="60">60 fps (Siêu mượt)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Tốc độ đọc</span>
+              <select id="opt-speed" class="select">
+                <option value="0.9">0.90x (Chậm rãi)</option>
+                <option value="0.95">0.95x</option>
+                <option value="1.0" selected>1.00x (Tự nhiên)</option>
+                <option value="1.08">1.08x (Nhanh vừa)</option>
+                <option value="1.15">1.15x (Sôi nổi)</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Luồng render</span>
+              <select id="opt-workers" class="select">
+                <option value="1" selected>1 luồng (Pure Pipe)</option>
+                <option value="2">2 luồng (Nhanh)</option>
+                <option value="4">4 luồng (Đa nhân)</option>
+              </select>
+            </label>
+            <label class="field field-wide">
+              <span>Model Codex (để trống = tự động dùng mặc định)</span>
+              <input type="text" id="opt-codex-model" class="input"
+                placeholder="Mặc định Codex (vd: bỏ trống hoặc nhập tên model)" />
+            </label>
+          </div>
+
+          <!-- LIVE AGENT COMMAND PREVIEW -->
+          <div class="command-box">
+            <div class="command-head">
+              <span>Lệnh gửi cho Agent (Codex + MCP)</span>
+              <button type="button" class="link-btn" id="btn-copy-prompt">Chép lệnh</button>
+            </div>
+            <pre id="prompt-preview" class="prompt-pre"></pre>
+          </div>
+
+          <div class="submit-row">
+            <button type="button" class="btn btn-primary btn-lg" id="btn-generate">
+              🚀 Tạo video với Codex + MCP
+            </button>
+            <button type="button" class="btn btn-secondary" id="btn-demo-stream"
+              title="Test nhanh pipeline TTS + stream fMP4 bằng cảnh mẫu của style đang chọn (không gọi Codex)">
+              ⚡ Test Stream nhanh
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- ==================== RIGHT: STAGE & LIVE STREAM ==================== -->
+      <section class="panel stage-col">
+        <div class="card stage-card">
+          <div class="card-head">
+            <h2>📺 Màn hình xem trực tiếp (Zero-Disk Stream)</h2>
+            <div class="stage-badges">
+              <span class="badge badge-muted" id="stream-state-badge">Sẵn sàng</span>
+            </div>
+          </div>
+
+          <div class="video-stage is-portrait" id="video-stage">
+            <div class="stage-placeholder" id="stage-placeholder">
+              <div class="placeholder-icon">🎬</div>
+              <h3>Chọn giọng đọc, style &amp; nội dung ở cột trái</h3>
+              <p>
+                Codex sẽ dùng <strong>MCP Server</strong> đọc <code>STYLE.md</code>, đo nhịp giọng đọc
+                <strong>VieNeu-TTS</strong>, kiểm duyệt khung hình trong RAM và stream thẳng
+                <strong>Fragmented MP4</strong> về trình duyệt này — <strong>0 file lưu trên server</strong>.
+              </p>
+              <div class="mini-flow">
+                <span>1. Codex + MCP</span>
+                <span>→</span>
+                <span>2. VieNeu-TTS &amp; Mix</span>
+                <span>→</span>
+                <span>3. fMP4 Pipe Stream</span>
+                <span>→</span>
+                <span>4. Xoá sạch RAM Server</span>
+              </div>
+            </div>
+
+            <video id="video-player" class="video-player" controls playsinline hidden></video>
+          </div>
+
+          <!-- QUEUE WAITING NOTICE -->
+          <div class="queue-notice" id="queue-notice" hidden>
+            <div class="queue-notice-title" id="queue-notice-title">⏳ Đang chờ đến lượt (#1)</div>
+            <div class="queue-notice-desc" id="queue-notice-desc">
+              Hệ thống đang xử lý video khác. Yêu cầu của bạn sẽ tự động bắt đầu ngay khi hoàn tất — không cần tải lại
+              trang.
+            </div>
+          </div>
+
+          <!-- PROGRESS BAR & 4-STAGE STEPPER -->
+          <div class="progress-panel" id="progress-panel" hidden>
+            <div class="progress-top">
+              <span id="progress-text">Đang khởi tạo tác vụ...</span>
+              <strong id="progress-pct">0%</strong>
+            </div>
+            <div class="progress-track">
+              <div class="progress-fill" id="progress-fill" style="width: 0%"></div>
+            </div>
+            <div class="stepper">
+              <span class="step-item" data-step="codex">1. Codex &amp; MCP</span>
+              <span class="step-item" data-step="tts">2. Giọng đọc &amp; Nhạc</span>
+              <span class="step-item" data-step="render">3. Render fMP4</span>
+              <span class="step-item" data-step="stream">4. Stream &amp; Xoá RAM</span>
+            </div>
+          </div>
+
+          <!-- PLAYER ACTIONS -->
+          <div class="player-toolbar">
+            <div class="video-meta" id="video-meta">Chưa có video nào được stream.</div>
+            <div class="toolbar-actions">
+              <button type="button" class="btn btn-danger btn-sm" id="btn-cancel" hidden>✕ Huỷ tác vụ</button>
+              <button type="button" class="btn btn-ghost btn-sm" id="btn-view-html" hidden>&lt;/&gt; Xem HTML</button>
+              <a class="btn btn-ghost btn-sm" id="btn-download-srt" download="subtitles.srt" hidden>⬇ Tải .SRT</a>
+              <a class="btn btn-primary btn-sm" id="btn-download-mp4" download="explainer-video.mp4" hidden>⬇ Tải MP4 về
+                máy</a>
+            </div>
+          </div>
+        </div>
+
+        <!-- LIVE MCP & CODEX LOG -->
+        <div class="card log-card">
+          <div class="card-head">
+            <h2>📡 Nhật ký Codex &amp; MCP thời gian thực</h2>
+            <button type="button" class="link-btn" id="btn-clear-log">Xoá log</button>
+          </div>
+          <div class="log-console" id="log-console">
+            <div class="log-line muted">Chờ lệnh tạo video...</div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- MODAL: MCP SETUP HELP -->
+    <div class="modal-backdrop" id="modal-mcp" hidden>
+      <div class="modal">
+        <div class="modal-head">
+          <h3>⚙ Nối MCP Server vào Codex CLI</h3>
+          <button type="button" class="btn-icon" id="close-modal-mcp">✕</button>
+        </div>
+        <p class="modal-desc">
+          Mini Studio đã <strong>tự động gắn MCP server</strong> cho mỗi lượt chạy <code>codex exec</code> qua cờ
+          <code>-c mcp_servers.explainer_video_studio...</code> (không cần sửa config thủ công). Nếu bạn muốn gọi trực
+          tiếp
+          trong phiên terminal <code>codex</code> thông thường, chạy lệnh sau:
+        </p>
+        <pre class="code-block" id="mcp-add-cmd"></pre>
+        <p class="modal-desc">Các MCP tools có sẵn cho Codex:</p>
+        <ul class="tool-list">
+          <li><code>list_explainer_styles</code> — Liệt kê toàn bộ style và bảng màu</li>
+          <li><code>get_style_spec</code> — Đọc <code>STYLE.md</code>, <code>style.json</code> và
+            <code>demo/index.html</code> mẫu
+          </li>
+          <li><code>list_voices</code> — Liệt kê 33 giọng đọc 3 miền VieNeu-TTS</li>
+          <li><code>measure_tts_timing</code> — Đo chính xác giây bắt đầu/kết thúc từng câu trong RAM
+            (<code>/dev/shm</code>)</li>
+          <li><code>validate_scene_html</code> — Chạy Readcheck QA trong RAM bằng headless Chromium</li>
+          <li><code>submit_scene_html</code> — Nộp thẳng HTML vào RAM của Mini Studio để render &amp; stream fMP4</li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- MODAL: VIEW GENERATED HTML -->
+    <div class="modal-backdrop" id="modal-html" hidden>
+      <div class="modal modal-wide">
+        <div class="modal-head">
+          <h3>&lt;/&gt; Mã HTML cảnh đã tạo (chỉ giữ trên trình duyệt)</h3>
+          <div class="toolbar-actions">
+            <button type="button" class="btn btn-ghost btn-sm" id="btn-copy-html">Chép HTML</button>
+            <button type="button" class="btn-icon" id="close-modal-html">✕</button>
+          </div>
+        </div>
+        <pre class="code-block html-code-block" id="generated-html-code"></pre>
+      </div>
+    </div>
+
+  </div>
+  <script src="/app.js"></script>
+</body>
+
+</html>

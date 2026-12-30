@@ -46,11 +46,33 @@ const MIME_TYPES = {
   ".md": "text/markdown; charset=utf-8",
 };
 
-export function startStaticServer({ rootDir = REPO_ROOT, extraMount = null, port = 0, host = "127.0.0.1" } = {}) {
+export function startStaticServer({
+  rootDir = REPO_ROOT,
+  extraMount = null,
+  memoryRoutes = null,
+  port = 0,
+  host = "127.0.0.1",
+} = {}) {
   const server = http.createServer((req, res) => {
     try {
       const parsed = new URL(req.url || "/", `http://${host}`);
       let pathname = decodeURIComponent(parsed.pathname);
+
+      // Serve in-memory ephemeral routes (e.g. Studio / MCP generated scene HTML with zero disk writes)
+      if (memoryRoutes) {
+        const entry = memoryRoutes instanceof Map ? memoryRoutes.get(pathname) : memoryRoutes[pathname];
+        if (entry !== undefined) {
+          const bodyBuf = Buffer.isBuffer(entry.body) ? entry.body : Buffer.from(String(entry.body ?? ""), "utf-8");
+          res.writeHead(200, {
+            "Content-Type": entry.contentType || "text/html; charset=utf-8",
+            "Content-Length": String(bodyBuf.length),
+            "Cache-Control": "no-store",
+            "Access-Control-Allow-Origin": "*",
+          });
+          res.end(bodyBuf);
+          return;
+        }
+      }
 
       let targetPath = null;
       if (extraMount && pathname.startsWith("/external/")) {

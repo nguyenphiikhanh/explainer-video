@@ -110,10 +110,12 @@ export function detectFfmpegCapabilities(bin = resolveFfmpegBin()) {
 export function getH264EncodeArgs(bin = resolveFfmpegBin(), { ffThreads = 0 } = {}) {
   const caps = detectFfmpegCapabilities(bin);
   if (caps.hasLibx264) {
+    const preset = process.env.FFMPEG_PRESET || "fast";
+    const crf = process.env.FFMPEG_CRF || "18";
     const args = [
       "-c:v", "libx264",
-      "-preset", "fast",
-      "-crf", "18",
+      "-preset", preset,
+      "-crf", crf,
       "-pix_fmt", "yuv420p",
       "-video_track_timescale", "60000",
     ];

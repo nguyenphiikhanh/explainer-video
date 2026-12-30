@@ -404,13 +404,53 @@ claude mcp add explainer-studio -- node "$PWD/core/mcp/server.mjs"
 ```
 
 #### OpenAI Codex (và Cursor)
-Gắn skill vào `~/.codex/skills` (hoặc mở thẳng repo làm workspace để Codex tự đọc `AGENTS.md` và `skills/explainer-video/SKILL.md`):
+Gắn skill vào `~/.codex/skills` và nối trực tiếp MCP Server vào Codex CLI:
 
 ```bash
 cd explainer-video
 mkdir -p ~/.codex/skills
 ln -s "$PWD/skills/explainer-video" ~/.codex/skills/explainer-video
+
+# Nối MCP server vào Codex CLI (list_explainer_styles, get_style_spec, list_voices, measure_tts_timing, validate_scene_html, submit_scene_html)
+codex mcp add explainer_video_studio -- node "$PWD/core/mcp/server.mjs"
 ```
+
+#### Mini Studio Web UI (Codex + MCP · Stream MP4 không lưu trên server)
+Chạy giao diện Mini Studio trên trình duyệt để chọn **33 giọng đọc** (có nghe thử), chọn **9 style**, nhập nội dung kịch bản và stream trực tiếp video **MP4 (`+faststart`)** về trình duyệt (0 file lưu trên server):
+
+```bash
+cd explainer-video
+
+# 1. Tạo Access Key đăng nhập (mỗi key chỉ được đăng nhập 1 lần trên 1 máy)
+npm run studio:key:create -- --label "Admin"
+
+# 2. Chạy Mini Studio (mặc định http://127.0.0.1:4177)
+npm run studio
+
+# Hoặc chạy chế độ production tối ưu cho VPS 2 vCPU / 12 GB RAM:
+FFMPEG_PRESET=veryfast STUDIO_MAX_CONCURRENT=1 STUDIO_HOST=0.0.0.0 STUDIO_PORT=4177 npm run studio
+```
+
+**Quản lý Access Key đăng nhập Mini Studio** (lưu mã hoá SHA-256 tại `.studio/keys.json`, không commit lên Git):
+
+```bash
+# Tạo key mới (tuỳ chọn nhãn người dùng và số ngày hết hạn)
+npm run studio:key:create
+npm run studio:key:create -- --label "Khách A" --days 30
+
+# Xem danh sách các key đang hoạt động (chưa dùng + đang đăng nhập)
+npm run studio:key:list
+npm run studio:key:list -- --signed-in   # Chỉ xem các key đang có phiên đăng nhập
+npm run studio:key:list -- --all         # Xem cả key đã đăng xuất / hết hạn
+
+# Xoá / thu hồi key theo ID hoặc chuỗi key (đăng xuất ngay lập tức không cần restart server)
+npm run studio:key:delete -- k_a1b2c3d4
+```
+
+**Cơ chế bảo mật & vận hành Mini Studio:**
+- **Khoá 1 máy / 1 lần đăng nhập:** Mỗi Access Key chỉ cho phép đăng nhập **1 lần duy nhất**. Ngay lần đăng nhập đầu tiên, server cấp cookie `HttpOnly` gắn chặt với trình duyệt đó và đánh dấu key đã sử dụng — nếu đem key sang máy/trình duyệt khác nhập lại sẽ bị từ chối (`403`). Xoá key bằng `studio:key:delete` sẽ lập tức thu hồi phiên đang mở.
+- **Hàng đợi & báo bận trực tiếp:** Mặc định chỉ chạy 1 tiến trình render cùng lúc (`STUDIO_MAX_CONCURRENT=1`). Khi có người đang render, mọi tab đang mở lập tức hiện banner báo bận và tự động xếp yêu cầu mới vào hàng đợi (cập nhật thứ tự `#1`, `#2` theo thời gian thực).
+- **Không lưu file trên server:** Mini Studio chạy `codex exec --ephemeral --sandbox read-only --json` nối kèm MCP `explainer_video_studio`, render trong RAM (`/dev/shm`), stream MP4 thẳng về trình duyệt (`?consume=1`) và giải phóng 100% RAM server ngay khi phát xong.
 
 ### 2. Prompt mẫu để ra lệnh cho Agent
 

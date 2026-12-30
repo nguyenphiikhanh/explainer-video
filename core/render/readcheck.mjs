@@ -25,18 +25,25 @@ function overlapMetrics(a, b) {
 }
 
 export async function runReadcheck({
-  target,
+  target = null,
+  htmlContent = null,
   aspects = ["16:9", "9:16"],
   samples = 8,
   browserInstance = null,
 } = {}) {
-  const resolved = resolveTargetUrl(target, "", REPO_ROOT);
-  const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount });
+  const useMemory = typeof htmlContent === "string" && htmlContent.trim().length > 0;
+  const resolved = useMemory
+    ? { urlPath: "/__ephemeral__/scene.html", extraMount: null, extraQuery: "" }
+    : resolveTargetUrl(target, "", REPO_ROOT);
+  const memoryRoutes = useMemory
+    ? { "/__ephemeral__/scene.html": { contentType: "text/html; charset=utf-8", body: htmlContent } }
+    : null;
+  const srv = await startStaticServer({ rootDir: REPO_ROOT, extraMount: resolved.extraMount, memoryRoutes });
   const ownBrowser = !browserInstance;
   const browser = browserInstance || (await launchHeadlessBrowser());
 
   const report = {
-    target,
+    target: useMemory ? "(in-memory)" : target,
     passed: true,
     aspects: {},
   };
