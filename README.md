@@ -422,7 +422,8 @@ Chạy giao diện Mini Studio trên trình duyệt để chọn **33 giọng đ
 cd explainer-video
 
 # 1. Tạo Access Key đăng nhập (mỗi key chỉ được đăng nhập 1 lần trên 1 máy)
-npm run studio:key:create -- --label "Admin"
+npm run studio:key:create -- --admin --label "Admin"   # Key Admin (mở khoá 60 FPS & 4 luồng render)
+npm run studio:key:create -- --label "Khách A"         # Key thường (tối đa 30 FPS & 2 luồng)
 
 # 2. Chạy Mini Studio (mặc định http://127.0.0.1:4177)
 npm run studio
@@ -434,8 +435,8 @@ FFMPEG_PRESET=veryfast STUDIO_MAX_CONCURRENT=1 STUDIO_HOST=0.0.0.0 STUDIO_PORT=4
 **Quản lý Access Key đăng nhập Mini Studio** (lưu mã hoá SHA-256 tại `.studio/keys.json`, không commit lên Git):
 
 ```bash
-# Tạo key mới (tuỳ chọn nhãn người dùng và số ngày hết hạn)
-npm run studio:key:create
+# Tạo key mới (tuỳ chọn --admin, nhãn người dùng và số ngày hết hạn)
+npm run studio:key:create -- --admin --label "Admin"   # Quyền Admin: mở khoá 60 FPS & 4 luồng render
 npm run studio:key:create -- --label "Khách A" --days 30
 
 # Xem danh sách các key đang hoạt động (chưa dùng + đang đăng nhập)

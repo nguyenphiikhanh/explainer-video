@@ -373,13 +373,32 @@
     $("auth-key-input").focus();
   }
 
+  function applyRoleRestrictions(isAdmin) {
+    document.querySelectorAll('option[data-admin-only="1"]').forEach((opt) => {
+      opt.hidden = !isAdmin;
+      opt.disabled = !isAdmin;
+    });
+    const fpsEl = $("opt-fps");
+    if (fpsEl && !isAdmin && Number(fpsEl.value) > 30) {
+      fpsEl.value = "30";
+    }
+    const workersEl = $("opt-workers");
+    if (workersEl && !isAdmin && Number(workersEl.value) > 2) {
+      workersEl.value = "1";
+    }
+  }
+
   function showStudioWorkspace(keyInfo) {
     state.authKey = keyInfo;
+    const isAdmin = Boolean(keyInfo && keyInfo.isAdmin);
+    applyRoleRestrictions(isAdmin);
     showAuthError("");
     $("auth-gate").hidden = true;
     $("studio-app").hidden = false;
     const pill = $("auth-user-pill");
-    pill.textContent = `🔑 ${keyInfo.label ? `${keyInfo.label} (${keyInfo.id})` : keyInfo.id}`;
+    const displayName = keyInfo.label ? `${keyInfo.label} (${keyInfo.id})` : keyInfo.id;
+    pill.textContent = isAdmin ? `👑 Admin · ${displayName}` : `🔑 ${displayName}`;
+    pill.className = isAdmin ? "status-pill busy" : "status-pill";
     pill.hidden = false;
     if (!state.studioLoaded) {
       state.studioLoaded = true;

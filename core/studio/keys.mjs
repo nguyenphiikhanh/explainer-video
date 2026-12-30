@@ -72,11 +72,14 @@ export function getKeyState(rec, nowMs = Date.now()) {
 
 function sanitizeRecord(rec) {
   const state = getKeyState(rec);
+  const role = rec.role === "admin" ? "admin" : "user";
   return {
     id: rec.id,
     prefix: rec.prefix,
     label: rec.label || "",
     note: rec.note || "",
+    role,
+    isAdmin: role === "admin",
     state,
     createdAt: rec.createdAt,
     expiresAt: rec.expiresAt || null,
@@ -88,10 +91,11 @@ function sanitizeRecord(rec) {
   };
 }
 
-export function createAccessKey({ label = "", note = "", expiresDays = null, keysFile = null } = {}) {
+export function createAccessKey({ label = "", note = "", role = "user", expiresDays = null, keysFile = null } = {}) {
   const store = loadStore(keysFile);
   const id = `k_${crypto.randomBytes(4).toString("hex")}`;
   const rawKey = `evs_${crypto.randomBytes(18).toString("hex")}`;
+  const normRole = String(role || "user").toLowerCase() === "admin" ? "admin" : "user";
   const now = new Date();
   const expiresAt =
     expiresDays !== null && Number.isFinite(Number(expiresDays)) && Number(expiresDays) > 0
@@ -103,6 +107,7 @@ export function createAccessKey({ label = "", note = "", expiresDays = null, key
     prefix: `${rawKey.slice(0, 12)}...`,
     label: String(label || "").trim(),
     note: String(note || "").trim(),
+    role: normRole,
     keyHash: hashSecret(rawKey),
     sessionHash: null,
     createdAt: now.toISOString(),
@@ -124,6 +129,8 @@ export function createAccessKey({ label = "", note = "", expiresDays = null, key
     prefix: record.prefix,
     label: record.label,
     note: record.note,
+    role: record.role,
+    isAdmin: record.role === "admin",
     createdAt: record.createdAt,
     expiresAt: record.expiresAt,
     keysFile: resolveKeysFilePath(keysFile),
@@ -282,11 +289,16 @@ function printCliHelp() {
   console.log(`Quản lý Access Key đăng nhập 1 lần cho Explainer Mini Studio
 
 Cách dùng:
-  npm run studio:key:create [-- --label "Tên người dùng" --days 30 --note "Ghi chú"]
+  npm run studio:key:create [-- --label "Tên người dùng" --admin --days 30 --note "Ghi chú"]
   npm run studio:key:list [-- --all | --signed-in | --json]
   npm run studio:key:delete -- <KEY_ID hoặc chuỗi key>
 
+Phân quyền:
+  --admin / --role admin    Tạo key Admin (mở khoá thêm 60 FPS & 4 luồng render)
+  (mặc định: user)          Key thường (giới hạn tối đa 30 FPS & 2 luồng render)
+
 Hoặc gọi trực tiếp:
+  node core/studio/keys.mjs create --label "Admin" --admin
   node core/studio/keys.mjs create --label "Khách A"
   node core/studio/keys.mjs list
   node core/studio/keys.mjs delete k_a1b2c3d4`);
@@ -307,9 +319,11 @@ if (isDirectCliRun(import.meta.url)) {
   }
 
   if (cmd === "create") {
+    const role = args.includes("--admin") ? "admin" : getOpt("--role", "user");
     const res = createAccessKey({
       label: getOpt("--label", ""),
       note: getOpt("--note", ""),
+      role,
       expiresDays: getOpt("--days") !== null ? Number(getOpt("--days")) : null,
       keysFile: getOpt("--file"),
     });
@@ -319,6 +333,7 @@ if (isDirectCliRun(import.meta.url)) {
       console.log("\n  ✓ Đã tạo Access Key mới (chỉ hiển thị 1 lần duy nhất!)\n");
       console.log(`  ID         : ${res.id}`);
       console.log(`  Access Key : ${res.key}`);
+      console.log(`  Quyền      : ${res.isAdmin ? "ADMIN (mở khoá 60 FPS & 4 luồng)" : "USER (tối đa 30 FPS & 2 luồng)"}`);
       if (res.label) console.log(`  Nhãn       : ${res.label}`);
       if (res.expiresAt) console.log(`  Hết hạn    : ${fmtDate(res.expiresAt)}`);
       console.log(`  Lưu tại    : ${res.keysFile}`);
@@ -343,11 +358,12 @@ if (isDirectCliRun(import.meta.url)) {
         console.log("  (Chưa có key hoạt động nào. Tạo key mới bằng: npm run studio:key:create)\n");
       } else {
         for (const k of info.keys) {
+          const roleTag = k.isAdmin ? "[ADMIN]" : "[user] ";
           const labelPart = k.label ? ` · ${k.label}` : "";
           const ipPart = k.claimedIp ? ` · IP=${k.claimedIp}` : "";
           const seenPart = k.lastSeenAt ? ` · hoạt động=${fmtDate(k.lastSeenAt)}` : "";
           console.log(
-            `  ${k.id.padEnd(11)} ${k.prefix.padEnd(16)} [${stateLabel(k.state)}]${labelPart}${ipPart}${seenPart}`
+            `  ${k.id.padEnd(11)} ${roleTag} ${k.prefix.padEnd(16)} [${stateLabel(k.state)}]${labelPart}${ipPart}${seenPart}`
           );
         }
         console.log("\n  Mẹo: thêm `--all` để xem cả key đã đăng xuất/hết hạn, hoặc xoá bằng `npm run studio:key:delete -- <ID>`.\n");

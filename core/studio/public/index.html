@@ -157,7 +157,7 @@
               <select id="opt-fps" class="select">
                 <option value="24">24 fps (Nhanh)</option>
                 <option value="30" selected>30 fps (Chuẩn)</option>
-                <option value="60">60 fps (Siêu mượt)</option>
+                <option value="60" data-admin-only="1" hidden disabled>60 fps (Siêu mượt · Admin)</option>
               </select>
             </label>
             <label class="field">
@@ -175,7 +175,7 @@
               <select id="opt-workers" class="select">
                 <option value="1" selected>1 luồng (Pure Pipe)</option>
                 <option value="2">2 luồng (Nhanh)</option>
-                <option value="4">4 luồng (Đa nhân)</option>
+                <option value="4" data-admin-only="1" hidden disabled>4 luồng (Đa nhân · Admin)</option>
               </select>
             </label>
           </div>

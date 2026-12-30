@@ -736,6 +736,8 @@ export function startStudioServer({
             id: keyInfo.id,
             prefix: keyInfo.prefix,
             label: keyInfo.label,
+            role: keyInfo.role,
+            isAdmin: keyInfo.isAdmin,
             claimedAt: keyInfo.claimedAt,
             expiresAt: keyInfo.expiresAt,
           },
@@ -761,6 +763,8 @@ export function startStudioServer({
             id: result.keyInfo.id,
             prefix: result.keyInfo.prefix,
             label: result.keyInfo.label,
+            role: result.keyInfo.role,
+            isAdmin: result.keyInfo.isAdmin,
             claimedAt: result.keyInfo.claimedAt,
             expiresAt: result.keyInfo.expiresAt,
           },
@@ -870,10 +874,16 @@ export function startStudioServer({
         const codex = detectCodexCli();
         const styles = loadStylesCatalog();
         const voices = loadVoicesCatalog();
+        const isAdmin = Boolean(authSession.isAdmin);
         sendJson(res, 200, {
           codex,
           mcpServerPath: MCP_SERVER_PATH,
           codexMcpAddCommand: `codex mcp add explainer_video_studio -- node ${MCP_SERVER_PATH}`,
+          limits: {
+            isAdmin,
+            maxFps: isAdmin ? 60 : 30,
+            maxWorkers: isAdmin ? 4 : 2,
+          },
           status: getSystemStatusSnapshot(),
           styles,
           voices,
@@ -884,15 +894,27 @@ export function startStudioServer({
       // 2. Create Ephemeral Render Job (automatically queues if another render is active)
       if (method === "POST" && pathname === "/api/jobs") {
         const body = await readJsonBody(req);
+        const isAdmin = Boolean(authSession.isAdmin);
         const mode = body.mode === "demo-stream" ? "demo-stream" : "codex";
         const voice = String(body.voice || "tien_dat").trim();
         const style = String(body.style || "vn-story-shorts").trim();
         const aspect = body.aspect === "16:9" ? "16:9" : "9:16";
-        const fps = Math.max(15, Math.min(60, Number(body.fps) || 30));
+        const requestedFps = Number(body.fps) || 30;
+        const requestedWorkers = Number(body.workers) || 1;
         const speed = Math.max(0.7, Math.min(1.5, Number(body.speed) || 1.0));
-        const workers = Math.max(1, Math.min(4, Number(body.workers) || 1));
         const content = String(body.content || "").trim();
         const codexModel = String(body.codexModel || "").trim();
+
+        if (!isAdmin && (requestedFps > 30 || requestedWorkers > 2)) {
+          sendJson(res, 403, {
+            error: "Tùy chọn 60 FPS và render 4 luồng chỉ dành cho Access Key Admin.",
+            code: "ADMIN_ONLY_OPTION",
+          });
+          return;
+        }
+
+        const fps = Math.max(15, Math.min(isAdmin ? 60 : 30, requestedFps));
+        const workers = Math.max(1, Math.min(isAdmin ? 4 : 2, requestedWorkers));
 
         if (mode === "codex" && !content) {
           sendJson(res, 400, { error: "Vui lòng nhập nội dung kịch bản trước khi gọi Codex." });
