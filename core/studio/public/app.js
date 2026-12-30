@@ -217,11 +217,14 @@
   }
 
   function updatePromptPreview() {
-    $("prompt-preview").textContent = buildUserCommandText();
+    const previewEl = $("prompt-preview");
+    if (previewEl) previewEl.textContent = buildUserCommandText();
     const text = $("content-input").value.trim();
     const words = text ? text.split(/\s+/).length : 0;
     const estSec = words ? Math.max(5, Math.round((words / 2.6) / Number($("opt-speed").value || 1))) : 0;
-    $("content-stats").textContent = `${text.length} ký tự · ${words} từ · ước lượng ~${estSec}s`;
+    if ($("content-stats")) {
+      $("content-stats").textContent = `${text.length} ký tự · ${words} từ · ước lượng ~${estSec}s`;
+    }
   }
 
   function updateStageAspect() {
@@ -504,6 +507,7 @@
     setBadge(mode === "codex" ? "Codex + MCP đang chạy..." : "Đang render stream...", "live");
     setProgress(2, "Đang gửi yêu cầu tới Mini Studio Backend...", "codex");
 
+    const modelInput = $("opt-codex-model");
     const payload = {
       mode,
       voice: state.selectedVoice,
@@ -513,7 +517,7 @@
       speed: Number($("opt-speed").value),
       workers: Number($("opt-workers").value),
       content,
-      codexModel: $("opt-codex-model").value.trim(),
+      codexModel: modelInput ? modelInput.value.trim() : "",
     };
 
     try {
@@ -632,13 +636,18 @@
   }
 
   // ==================== WIRE CONTROLS ====================
-  $("voice-search").oninput = renderVoices;
-  $("filter-region").onchange = renderVoices;
-  $("filter-gender").onchange = renderVoices;
-  $("filter-style").onchange = renderVoices;
-  $("content-input").oninput = updatePromptPreview;
-  $("opt-speed").onchange = updatePromptPreview;
-  $("opt-aspect").onchange = updateStageAspect;
+  const bind = (id, prop, fn) => {
+    const el = $(id);
+    if (el) el[prop] = fn;
+  };
+
+  bind("voice-search", "oninput", renderVoices);
+  bind("filter-region", "onchange", renderVoices);
+  bind("filter-gender", "onchange", renderVoices);
+  bind("filter-style", "onchange", renderVoices);
+  bind("content-input", "oninput", updatePromptPreview);
+  bind("opt-speed", "onchange", updatePromptPreview);
+  bind("opt-aspect", "onchange", updateStageAspect);
 
   document.querySelectorAll(".chip-btn").forEach((btn) => {
     btn.onclick = () => {
@@ -657,61 +666,63 @@
     };
   });
 
-  $("btn-clear-content").onclick = () => {
+  bind("btn-clear-content", "onclick", () => {
     $("content-input").value = "";
     updatePromptPreview();
-  };
+  });
 
-  $("btn-copy-prompt").onclick = async () => {
+  bind("btn-copy-prompt", "onclick", async () => {
+    const btn = $("btn-copy-prompt");
     try {
       await navigator.clipboard.writeText(buildUserCommandText());
-      $("btn-copy-prompt").textContent = "✓ Đã chép";
-      setTimeout(() => ($("btn-copy-prompt").textContent = "Chép lệnh"), 1400);
+      btn.textContent = "✓ Đã chép";
+      setTimeout(() => (btn.textContent = "Chép lệnh"), 1400);
     } catch {}
-  };
+  });
 
-  $("btn-generate").onclick = () => startJob("codex");
-  $("btn-demo-stream").onclick = () => startJob("demo-stream");
+  bind("btn-generate", "onclick", () => startJob("codex"));
+  bind("btn-demo-stream", "onclick", () => startJob("demo-stream"));
 
-  $("btn-cancel").onclick = async () => {
+  bind("btn-cancel", "onclick", async () => {
     if (!state.activeJobId) return;
     await fetch(`/api/jobs/${state.activeJobId}/cancel`, { method: "POST" }).catch(() => {});
-  };
+  });
 
-  $("btn-clear-log").onclick = () => {
+  bind("btn-clear-log", "onclick", () => {
     $("log-console").innerHTML = '<div class="log-line muted">Đã xoá nhật ký.</div>';
-  };
+  });
 
   // Modals
-  $("btn-mcp-help").onclick = () => ($("modal-mcp").hidden = false);
-  $("close-modal-mcp").onclick = () => ($("modal-mcp").hidden = true);
-  $("modal-mcp").onclick = (e) => {
+  bind("btn-mcp-help", "onclick", () => ($("modal-mcp").hidden = false));
+  bind("close-modal-mcp", "onclick", () => ($("modal-mcp").hidden = true));
+  bind("modal-mcp", "onclick", (e) => {
     if (e.target === $("modal-mcp")) $("modal-mcp").hidden = true;
-  };
+  });
 
-  $("btn-view-html").onclick = () => {
+  bind("btn-view-html", "onclick", () => {
     $("generated-html-code").textContent = state.generatedHtml || "";
     $("modal-html").hidden = false;
-  };
-  $("close-modal-html").onclick = () => ($("modal-html").hidden = true);
-  $("modal-html").onclick = (e) => {
+  });
+  bind("close-modal-html", "onclick", () => ($("modal-html").hidden = true));
+  bind("modal-html", "onclick", (e) => {
     if (e.target === $("modal-html")) $("modal-html").hidden = true;
-  };
-  $("btn-copy-html").onclick = async () => {
+  });
+  bind("btn-copy-html", "onclick", async () => {
+    const btn = $("btn-copy-html");
     try {
       await navigator.clipboard.writeText(state.generatedHtml || "");
-      $("btn-copy-html").textContent = "✓ Đã chép";
-      setTimeout(() => ($("btn-copy-html").textContent = "Chép HTML"), 1400);
+      btn.textContent = "✓ Đã chép";
+      setTimeout(() => (btn.textContent = "Chép HTML"), 1400);
     } catch {}
-  };
+  });
 
   // ==================== AUTH CONTROLS ====================
-  $("btn-toggle-key").onclick = () => {
+  bind("btn-toggle-key", "onclick", () => {
     const inp = $("auth-key-input");
-    inp.type = inp.type === "password" ? "text" : "password";
-  };
+    if (inp) inp.type = inp.type === "password" ? "text" : "password";
+  });
 
-  $("auth-form").onsubmit = async (e) => {
+  bind("auth-form", "onsubmit", async (e) => {
     e.preventDefault();
     const key = $("auth-key-input").value.trim();
     if (!key) {
@@ -725,6 +736,7 @@
     try {
       const resp = await fetch("/api/auth/login", {
         method: "POST",
+        credentials: "same-origin",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ key }),
       });
@@ -741,16 +753,16 @@
       submitBtn.disabled = false;
       submitBtn.textContent = "🔑 Đăng nhập vào Studio";
     }
-  };
+  });
 
-  $("btn-logout").onclick = async () => {
+  bind("btn-logout", "onclick", async () => {
     const ok = window.confirm(
       "Lưu ý: Mỗi Access Key chỉ cho phép đăng nhập 1 lần duy nhất.\n\nNếu bạn đăng xuất, bạn sẽ KHÔNG thể dùng lại key cũ để đăng nhập lại (cần quản trị viên cấp key mới).\n\nBạn có chắc chắn muốn đăng xuất?"
     );
     if (!ok) return;
-    await fetch("/api/auth/logout", { method: "POST" }).catch(() => {});
+    await fetch("/api/auth/logout", { method: "POST", credentials: "same-origin" }).catch(() => {});
     forceShowLogin("Bạn đã đăng xuất. Vui lòng nhập Access Key mới để đăng nhập lại.");
-  };
+  });
 
   // ==================== BOOT ====================
   async function loadCatalogAndStart() {

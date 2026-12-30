@@ -202,7 +202,7 @@ export function claimKeyOnce(rawKey, { ip = "", userAgent = "", keysFile = null 
       status: 403,
       code: "KEY_ALREADY_USED",
       error:
-        "Key này đã được sử dụng để đăng nhập trước đó. Mỗi key chỉ cho phép đăng nhập 1 lần duy nhất để tránh dùng chung nhiều máy.",
+        "Key này đã được sử dụng để đăng nhập trước đó. Mỗi key chỉ cho phép đăng nhập 1 lần duy nhất.",
     };
   }
 
