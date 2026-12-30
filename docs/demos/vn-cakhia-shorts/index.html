@@ -1,0 +1,492 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Kế Hoạch Lương Trăm Triệu · Hẹn Thứ Hai Tuần Sau · vn-cakhia-shorts</title>
+</head>
+<body>
+<script type="module">
+import { ExplainerStage } from "../../runtime/stage.js";
+import { clamp, lerp, spring, Easing } from "../../runtime/motion.js";
+import { resolveScene, drawCutTransition } from "../../runtime/cinema.js";
+import {
+  SATIRE_FONTS as F,
+  SATIRE_COLORS as C,
+  drawSatireBackdrop,
+  drawSatireEnvironment,
+  drawComicShadow,
+  drawSatireCharacter,
+  drawSatireProp,
+  drawSatireStamp,
+  drawComicBubble,
+  drawSatireHeader,
+  drawSatireWordCaptions,
+} from "../../runtime/satire-kit.js";
+
+// ---------------------------------------------------------------------------
+// Satirical Cast: Smug "Visionary" Guru vs. Deadpan Burned-Out Realist
+// ---------------------------------------------------------------------------
+
+const CHAR_HUNG = {
+  shirt: "#1E293B",
+  suit: true,
+  tie: C.red,
+  skin: "#F2CCA8",
+  hair: "#111827",
+  hairStyle: "pompadour",
+  nose: "hooked",
+  glasses: false,
+  eyeBags: false,
+  accent: C.yellow,
+};
+
+const CHAR_TU = {
+  shirt: "#0D9488",
+  collar: C.ivory,
+  tie: "#334155",
+  skin: "#F4D5B8",
+  hair: "#1F2937",
+  hairStyle: "messy",
+  nose: "long",
+  glasses: true,
+  eyeBags: true,
+  accent: C.red,
+};
+
+// ---------------------------------------------------------------------------
+// 4-Act Satirical Timeline (Synced to expressive roast narration)
+// ---------------------------------------------------------------------------
+
+const SCENES = [
+  { id: "vision", title: "TẦM NHÌN VŨ TRỤ", start: 0.0, end: 5.8, dark: false },
+  { id: "meeting", title: "HỌP CHIẾN LƯỢC 3 TIẾNG", start: 5.8, end: 12.2, dark: true },
+  { id: "monday", title: "BẮT ĐẦU TỪ THỨ HAI", start: 12.2, end: 18.4, dark: false },
+  { id: "micdrop", title: "CHỐT ĐƠN THỰC TẾ", start: 18.4, end: 24.0, dark: false },
+];
+const CUTS = SCENES.slice(1).map((s) => s.start);
+
+const CAPTIONS = [
+  {
+    start: 0.2,
+    end: 5.5,
+    voice: "adam_bua",
+    text: "Sếp nào lên họp cũng vẽ biểu đồ tháng sau nhân mười, còn ví nhân viên thì mở ra toàn thấy ruồi bay!",
+  },
+  {
+    start: 6.0,
+    end: 11.9,
+    voice: "adam_bua",
+    text: "Họp chiến lược ba tiếng toàn từ khóa đột phá — trong khi laptop thì bốc cháy, bom deadline sắp nổ tới nơi!",
+  },
+  {
+    start: 12.4,
+    end: 18.1,
+    voice: "adam_bua",
+    text: "Kế hoạch nghìn tỷ nghe rất oách, chỉ có một chi tiết nhỏ: lúc nào cũng chốt câu “để Thứ Hai tuần sau bắt đầu”!",
+  },
+  {
+    start: 18.6,
+    end: 23.4,
+    voice: "adam_bua",
+    text: "Bớt vẽ mũi tên lên sao Hỏa lại — làm xong ngay một việc thật hôm nay đi đã!",
+  },
+];
+
+const EVENTS = [
+  { t: 0.15, sfx: "pop", gain: 0.56 },
+  { t: 3.1, sfx: "click", gain: 0.50 },
+  { t: 5.8, sfx: "whoosh", gain: 0.62 },
+  { t: 9.2, sfx: "stamp", gain: 0.72 },
+  { t: 12.2, sfx: "paper_flip", gain: 0.56 },
+  { t: 15.8, sfx: "stamp", gain: 0.72 },
+  { t: 18.4, sfx: "whoosh", gain: 0.60 },
+  { t: 20.3, sfx: "sub_drop", gain: 0.68 },
+  { t: 21.8, sfx: "chime", gain: 0.58 },
+];
+
+const stage = new ExplainerStage({
+  id: "vn-cakhia-shorts",
+  title: "Kế Hoạch Lương Trăm Triệu · Hẹn Thứ Hai Tuần Sau!",
+  aspect: "9:16",
+  bg: C.paper,
+  duration: 24,
+  fps: 30,
+  chapters: SCENES.map((s) => ({ start: s.start, end: s.end, title: s.title })),
+  events: EVENTS,
+  captions: CAPTIONS,
+});
+stage.meta.bgm = "editorial_pulse";
+stage.meta.voice = "adam_bua";
+stage.meta.speed = 1.05;
+stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
+
+// ---------------------------------------------------------------------------
+// ACT 1: Smug Chart to Mars vs. Employee's Empty Fly-Out Wallet (0.0 – 5.8s)
+// ---------------------------------------------------------------------------
+
+function drawAct1Vision(st, lt, t) {
+  const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1175 : 725;
+  drawSatireEnvironment(st, { kind: "office", groundY, t });
+  drawSatireHeader(st, lt, "TẦM NHÌN VŨ TRỤ", false);
+
+  // Hand-drawn rocket chart standing proudly at top-center
+  const chartY = isPortrait ? 455 : 270;
+  drawSatireProp(ctx, "fake_chart", W * 0.5, chartY, {
+    scale: isPortrait ? 1.24 : 1.02,
+    label: "THÁNG SAU X10!",
+    progress: clamp(lt / 2.2, 0.1, 1),
+    t,
+  });
+
+  const hungX = isPortrait ? W * 0.28 : W * 0.30;
+  const tuX = isPortrait ? W * 0.73 : W * 0.70;
+  const sc = isPortrait ? 1.48 : 1.26;
+
+  drawComicShadow(ctx, hungX, groundY, 88, 16);
+  drawComicShadow(ctx, tuX, groundY, 88, 16);
+
+  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
+    x: hungX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: 1,
+    mood: "smug",
+    pose: "smug_point",
+    speaking: lt < 3.0,
+    lookAt: { x: W * 0.5, y: chartY },
+    reaction: "spark_fake",
+    t,
+  });
+
+  // Megaphone blasting hype right from Hùng's hand!
+  drawSatireProp(ctx, "megaphone", hung.frontHand.x + 12, hung.frontHand.y - 6, {
+    scale: isPortrait ? 1.0 : 0.85,
+    t,
+  });
+
+  const tu = drawSatireCharacter(ctx, CHAR_TU, {
+    x: tuX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: -1,
+    mood: "side_eye",
+    pose: "offer",
+    speaking: false,
+    lookAt: { x: hungX, y: groundY - 260 },
+    reaction: "dots",
+    t,
+  });
+
+  // Empty wallet with buzzing fly held right out in Tú's hand!
+  if (lt > 2.2) {
+    const wp = spring(clamp((lt - 2.2) * 2.5, 0, 5), 16, 0.78);
+    drawSatireProp(ctx, "empty_wallet", tu.frontHand.x - 16, tu.frontHand.y + 4, {
+      scale: (isPortrait ? 1.15 : 0.96) * clamp(wp, 0.2, 1.06),
+      t,
+    });
+  }
+
+  if (lt < 3.1) {
+    drawComicBubble(st, "Tháng sau X10 nhé!", hung.headTop.x + 48, hung.headTop.y - 62, {
+      bg: C.yellow,
+      color: C.ink,
+      tailSide: "left",
+      alpha: Easing.easeOutCubic(clamp((lt - 0.35) / 0.25, 0, 1)),
+      size: isPortrait ? 25 : 22,
+    });
+  } else {
+    drawComicBubble(st, "Ví em chỉ có ruồi...", tu.headTop.x - 36, tu.headTop.y - 62, {
+      bg: C.ivory,
+      color: C.ink,
+      tailSide: "right",
+      alpha: Easing.easeOutCubic(clamp((lt - 3.1) / 0.25, 0, 1)),
+      size: isPortrait ? 25 : 22,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ACT 2: 3-Hour Buzzword Meeting vs. Flaming Laptop & Deadline Bomb (5.8 – 12.2s, DARK)
+// ---------------------------------------------------------------------------
+
+function drawAct2Meeting(st, lt, t) {
+  const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1175 : 730;
+  drawSatireEnvironment(st, { kind: "stage_dark", groundY, t });
+  drawSatireHeader(st, lt, "HỌP CHIẾN LƯỢC 3 TIẾNG", true);
+
+  const hungX = isPortrait ? W * 0.26 : W * 0.28;
+  const tuX = isPortrait ? W * 0.75 : W * 0.73;
+  const deskX = W * 0.5;
+  const sc = isPortrait ? 1.46 : 1.24;
+
+  drawComicShadow(ctx, hungX, groundY, 85, 16, true);
+  drawComicShadow(ctx, tuX, groundY, 85, 16, true);
+
+  // Desk with flaming laptop + ticking DEADLINE bomb between them!
+  drawSatireProp(ctx, "desk", deskX, groundY - 122, { scale: isPortrait ? 1.05 : 0.94, t });
+  drawSatireProp(ctx, "laptop_fire", deskX - 46, groundY - 170, { scale: isPortrait ? 0.98 : 0.86, t });
+  drawSatireProp(ctx, "deadline_bomb", deskX + 76, groundY - 172, { scale: isPortrait ? 0.96 : 0.84, label: "DEADLINE", t });
+
+  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
+    x: hungX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: 1,
+    mood: "fake_smile",
+    pose: "flex",
+    speaking: lt < 3.6,
+    lookAt: { x: tuX, y: groundY - 240 },
+    t,
+  });
+  drawSatireProp(ctx, "golden_mic", hung.frontHand.x + 6, hung.frontHand.y - 12, { scale: 0.95, t });
+
+  const tu = drawSatireCharacter(ctx, CHAR_TU, {
+    x: tuX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: -1,
+    mood: "deadpan",
+    pose: "facepalm",
+    speaking: false,
+    reaction: "vein",
+    t,
+  });
+
+  if (lt < 3.3) {
+    drawComicBubble(st, "Tư duy đột phá 4.0!", hung.headTop.x + 64, hung.headTop.y - 68, {
+      bg: C.yellow,
+      color: C.ink,
+      tailSide: "left",
+      alpha: Easing.easeOutCubic(clamp((lt - 0.3) / 0.25, 0, 1)),
+      size: isPortrait ? 25 : 22,
+    });
+  }
+
+  // Heavy red editorial stamp slamming down at lt = 3.4s!
+  if (lt >= 3.4) {
+    drawSatireStamp(st, "NÓI HAY LÀM ĐÂU?", W * 0.5, isPortrait ? 450 : 255, {
+      progress: clamp((lt - 3.4) / 0.65, 0, 1),
+      angle: -0.12,
+      color: C.red,
+      size: isPortrait ? 42 : 34,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ACT 3: "Start Next Monday!" Slumped on Sofa at 23:59 (12.2 – 18.4s)
+// ---------------------------------------------------------------------------
+
+function drawAct3Monday(st, lt, t) {
+  const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1175 : 725;
+  drawSatireEnvironment(st, { kind: "couch_room", groundY, t });
+  drawSatireHeader(st, lt, "BẮT ĐẦU TỪ THỨ HAI", false);
+
+  const sofaX = isPortrait ? W * 0.34 : W * 0.36;
+  const tuX = isPortrait ? W * 0.77 : W * 0.72;
+  const sc = isPortrait ? 1.44 : 1.24;
+
+  drawComicShadow(ctx, sofaX, groundY, 155, 18);
+  drawComicShadow(ctx, tuX, groundY, 85, 16);
+
+  drawSatireProp(ctx, "sofa", sofaX, groundY - 76, { scale: isPortrait ? 1.04 : 0.92, t });
+
+  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
+    x: sofaX - 16,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: 1,
+    mood: "smug",
+    pose: "slump",
+    speaking: lt > 2.2 && lt < 5.6,
+    lookAt: { x: sofaX + 70, y: groundY - 140 },
+    t,
+  });
+
+  // Buzzing phone held right in Hùng's lounging hand!
+  drawSatireProp(ctx, "phone_buzz", hung.frontHand.x + 12, hung.frontHand.y - 16, { scale: 0.96, t });
+
+  const tu = drawSatireCharacter(ctx, CHAR_TU, {
+    x: tuX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: -1,
+    mood: "eyeroll",
+    pose: "shrug",
+    lookAt: { x: sofaX, y: groundY - 220 },
+    reaction: "question_rain",
+    t,
+  });
+
+  drawComicBubble(st, "Thứ Hai tuần sau làm!", hung.headTop.x + 68, hung.headTop.y - 68, {
+    bg: C.yellow,
+    color: C.ink,
+    tailSide: "left",
+    alpha: Easing.easeOutCubic(clamp((lt - 1.2) / 0.3, 0, 1)),
+    size: isPortrait ? 25 : 22,
+  });
+
+  // Giant red stamp slamming down on "HẸN THỨ HAI"
+  if (lt >= 3.5) {
+    drawSatireStamp(st, "HẸN THỨ HAI!", W * 0.5, isPortrait ? 450 : 250, {
+      progress: clamp((lt - 3.5) / 0.6, 0, 1),
+      angle: 0.1,
+      color: C.red,
+      size: isPortrait ? 48 : 38,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ACT 4: Mic Drop Punchline! (18.4 – 24.0s)
+// ---------------------------------------------------------------------------
+
+function drawAct4MicDrop(st, lt, t) {
+  const { ctx, W, safe, isPortrait } = st;
+  const groundY = isPortrait ? 1190 : 735;
+  drawSatireEnvironment(st, { kind: "office", groundY, t });
+
+  // Bold hard-shadowed satirical punchline banner at top!
+  const enter = Easing.easeOutCubic(clamp(lt / 0.4, 0, 1));
+  const cardW = isPortrait ? safe.w : 1220;
+  const cardH = isPortrait ? 310 : 220;
+  const cardX = W * 0.5 - cardW * 0.5;
+  const cardY = isPortrait ? 175 : 88;
+
+  ctx.save();
+  ctx.globalAlpha = enter;
+  ctx.fillStyle = C.red;
+  ctx.beginPath();
+  ctx.roundRect(cardX + 10, cardY + 10, cardW, cardH, 20);
+  ctx.fill();
+  ctx.fillStyle = C.ink;
+  ctx.strokeStyle = C.yellow;
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 20);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  st.drawText("BỚT VẼ BIỂU ĐỒ LÊN SAO HỎA", W * 0.5, cardY + (isPortrait ? 112 : 82), {
+    size: isPortrait ? 48 : 44,
+    weight: 900,
+    family: F.sans,
+    color: C.yellow,
+    align: "center",
+    baseline: "middle",
+    maxWidth: cardW - 52,
+    alpha: enter,
+  });
+  st.drawText("LÀM NGAY 1 VIỆC THẬT HÔM NAY!", W * 0.5, cardY + (isPortrait ? 208 : 154), {
+    size: isPortrait ? 34 : 30,
+    weight: 900,
+    family: F.mono,
+    color: C.ivory,
+    align: "center",
+    baseline: "middle",
+    maxWidth: cardW - 52,
+    alpha: enter,
+  });
+
+  const hungX = isPortrait ? W * 0.28 : W * 0.34;
+  const tuX = isPortrait ? W * 0.72 : W * 0.66;
+  const sc = isPortrait ? 1.48 : 1.24;
+
+  drawComicShadow(ctx, hungX, groundY, 86, 16);
+  drawComicShadow(ctx, tuX, groundY, 86, 16);
+
+  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
+    x: hungX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: 1,
+    mood: "nervous",
+    pose: "idle",
+    lookAt: { x: tuX, y: groundY - 240 },
+    reaction: "sweat_flood",
+    t,
+  });
+
+  const tu = drawSatireCharacter(ctx, CHAR_TU, {
+    x: tuX,
+    y: groundY - 138 * sc,
+    scale: sc,
+    facing: -1,
+    mood: "smug",
+    pose: "mic_drop",
+    speaking: lt < 4.5,
+    lookAt: { x: hungX, y: groundY - 240 },
+    t,
+  });
+
+  // Live MIC DROP physics: golden mic drops straight from Tú's outstretched hand onto the floor!
+  const dropP = Easing.easeInCubic(clamp((lt - 1.4) / 0.55, 0, 1));
+  const micX = tu.frontHand.x - 10;
+  const micY = lerp(tu.frontHand.y, groundY - 14, dropP);
+  ctx.save();
+  ctx.translate(micX, micY);
+  ctx.rotate(dropP * 1.45);
+  drawSatireProp(ctx, "golden_mic", 0, 0, { scale: 0.96, t });
+  ctx.restore();
+
+  // Comic shock rings on floor impact!
+  if (lt >= 1.92) {
+    const rp = clamp((lt - 1.92) / 0.7, 0, 1);
+    if (rp < 1) {
+      ctx.save();
+      ctx.strokeStyle = C.red;
+      ctx.lineWidth = 4;
+      ctx.globalAlpha = 1 - rp;
+      ctx.beginPath();
+      ctx.ellipse(micX, groundY - 4, 24 + rp * 86, 8 + rp * 24, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+    drawSatireStamp(st, "CHỐT HẠ!", W * 0.5, isPortrait ? 650 : 395, {
+      progress: clamp((lt - 1.95) / 0.55, 0, 1),
+      angle: -0.1,
+      color: C.teal,
+      size: isPortrait ? 40 : 32,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Main Deterministic Render Loop (No top badge, no speaker tag, no bottom rail)
+// ---------------------------------------------------------------------------
+
+stage.start((t, st) => {
+  const { index, scene, localT } = resolveScene(t, SCENES);
+  const dark = scene.dark;
+
+  drawSatireBackdrop(st, t, { dark, halftone: true, hazardBars: dark });
+
+  // Subtle comic camera shake on rubber stamp slams (t=9.2, 15.8, 20.3)
+  const impactShake =
+    (Math.abs(t - 9.25) < 0.25 || Math.abs(t - 15.75) < 0.25 || Math.abs(t - 20.35) < 0.25) ? 6.5 : 0;
+  const camZoom = 1 + Math.sin(t * 0.7) * 0.007;
+  const camX = Math.sin(t * 0.45) * 3;
+  const camY = Math.cos(t * 0.4) * 2.5;
+
+  st.useCamera({ zoom: camZoom, x: camX, y: camY, shake: impactShake, t, seed: 888 }, () => {
+    if (index === 0) drawAct1Vision(st, localT, t);
+    else if (index === 1) drawAct2Meeting(st, localT, t);
+    else if (index === 2) drawAct3Monday(st, localT, t);
+    else drawAct4MicDrop(st, localT, t);
+  });
+
+  drawCutTransition(st, t, CUTS, "flash", {
+    window: 0.14,
+    color: dark ? C.yellow : C.ink,
+  });
+
+  drawSatireWordCaptions(st, t, CAPTIONS);
+});
+</script>
+</body>
+</html>

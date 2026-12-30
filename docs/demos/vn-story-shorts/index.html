@@ -1,0 +1,686 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Quy Tắc 2 Phút · Chuyện Nhỏ Đổi Thói Quen · vn-story-shorts</title>
+</head>
+<body>
+<script type="module">
+import { ExplainerStage } from "../../runtime/stage.js";
+import { clamp, lerp, spring, Easing, withAlpha } from "../../runtime/motion.js";
+import { resolveScene, drawCutTransition } from "../../runtime/cinema.js";
+import {
+  STORY_FONTS as F,
+  STORY_COLORS as C,
+  drawStoryBackdrop,
+  drawStoryEnvironment,
+  drawConfettiBurst,
+  drawGroundShadow,
+  drawStoryCharacter,
+  drawProp,
+  drawSpeechBubble,
+  drawStoryHeader,
+  drawStoryWordCaptions,
+} from "../../runtime/story-kit.js";
+
+// ---------------------------------------------------------------------------
+// Modular Character Cast (Swap colors/hair/glasses/apron for ANY story!)
+// ---------------------------------------------------------------------------
+
+const CHAR_MINH = {
+  name: "MINH",
+  accent: C.amber,
+  shirt: "#2B3A55",
+  collar: C.ivory,
+  skin: "#F3D3B8",
+  hair: "#1B2230",
+  hairStyle: "parted",
+  glasses: true,
+};
+
+const CHAR_LAN = {
+  name: "LAN",
+  accent: C.teal,
+  shirt: "#2A9D8F",
+  collar: "#FFF4CC",
+  skin: "#F5D7BE",
+  hair: "#2A1E28",
+  hairStyle: "bob",
+  glasses: false,
+};
+
+// ---------------------------------------------------------------------------
+// 5-Act Interactive Story Timeline (Multi-speaker VieNeu-TTS cues)
+// ---------------------------------------------------------------------------
+
+const SCENES = [
+  { id: "overwhelm", title: "Quá Tải", start: 0.0, end: 3.55, dark: false },
+  { id: "interact", title: "Quy Tắc 2 Phút", start: 3.55, end: 10.15, dark: false },
+  { id: "domino", title: "Hiệu Ứng Domino", start: 10.15, end: 14.4, dark: true },
+  { id: "growth", title: "30 Ngày", start: 14.4, end: 17.9, dark: false },
+  { id: "finale", title: "Bắt Đầu", start: 17.9, end: 22.0, dark: false },
+];
+const CUTS = SCENES.slice(1).map((s) => s.start);
+
+const CAPTIONS = [
+  {
+    start: 0.15,
+    end: 3.25,
+    voice: "hai_dang",
+    text: "Bạn có từng nhìn đống việc lớn rồi chỉ muốn nằm im cả buổi không?",
+  },
+  {
+    start: 3.65,
+    end: 6.85,
+    voice: "truc_ly",
+    text: "Khoan đã! Đừng cố làm xong hết ngay, thử quy tắc hai phút đi.",
+  },
+  {
+    start: 7.15,
+    end: 10.0,
+    voice: "hai_dang",
+    text: "Chỉ cần mở một trang sách, hay đi bộ đúng hai phút đầu tiên.",
+  },
+  {
+    start: 10.3,
+    end: 14.25,
+    voice: "hai_dang",
+    text: "Khi quân domino đầu tiên đổ xuống, sức ì trong đầu bạn sẽ tự tan biến.",
+  },
+  {
+    start: 14.55,
+    end: 17.7,
+    voice: "hai_dang",
+    text: "Mỗi ngày một bước nhỏ, ba mươi ngày sau bạn sẽ bất ngờ với chính mình.",
+  },
+  {
+    start: 18.0,
+    end: 21.15,
+    voice: "truc_ly",
+    text: "Không cần hoàn hảo ngay hôm nay — chỉ cần bắt đầu hai phút thôi.",
+  },
+];
+
+const EVENTS = [
+  { t: 0.1, sfx: "pop", gain: 0.52 },
+  { t: 1.4, sfx: "click", gain: 0.42 },
+  { t: 3.55, sfx: "whoosh", gain: 0.6 },
+  { t: 4.85, sfx: "chime", gain: 0.62 },
+  { t: 7.1, sfx: "paper_flip", gain: 0.56 },
+  { t: 10.15, sfx: "whoosh", gain: 0.62 },
+  { t: 11.15, sfx: "click", gain: 0.58 },
+  { t: 11.6, sfx: "pop", gain: 0.58 },
+  { t: 12.05, sfx: "pop", gain: 0.62 },
+  { t: 12.5, sfx: "sub_drop", gain: 0.65 },
+  { t: 14.4, sfx: "paper_flip", gain: 0.6 },
+  { t: 15.1, sfx: "data_tick", gain: 0.48 },
+  { t: 15.8, sfx: "data_tick", gain: 0.52 },
+  { t: 16.5, sfx: "chime", gain: 0.64 },
+  { t: 17.9, sfx: "whoosh", gain: 0.6 },
+  { t: 18.65, sfx: "chime", gain: 0.72 },
+];
+
+const stage = new ExplainerStage({
+  id: "vn-story-shorts",
+  title: "Quy Tắc 2 Phút · Chuyện Nhỏ Đổi Thói Quen",
+  aspect: "9:16",
+  bg: C.cream,
+  duration: 22,
+  fps: 60,
+  chapters: SCENES.map((s) => ({ start: s.start, end: s.end, title: s.title })),
+  events: EVENTS,
+  captions: CAPTIONS,
+});
+stage.meta.bgm = "bento_warm";
+stage.meta.voice = "hai_dang";
+stage.meta.speed = 1.04;
+stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
+
+// ---------------------------------------------------------------------------
+// ACT 1: Living Room — Slumped on Sofa Facing Real Physical Tasks (0.0 – 3.55s)
+// ---------------------------------------------------------------------------
+
+function drawAct1Overwhelm(st, lt, t) {
+  const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1170 : 725;
+  drawStoryEnvironment(st, { kind: "room", groundY, t, windowTime: "day" });
+  drawStoryHeader(st, lt, "ÁP LỰC TỪ NHỮNG VIỆC LỚN", false);
+
+  const sofaX = isPortrait ? W * 0.29 : W * 0.33;
+  const deskX = isPortrait ? W * 0.72 : W * 0.67;
+  const charScale = isPortrait ? 1.44 : 1.24;
+
+  drawGroundShadow(ctx, sofaX, groundY, isPortrait ? 155 : 140, 18);
+  drawGroundShadow(ctx, deskX, groundY, isPortrait ? 155 : 145, 18);
+
+  // Cozy sofa on the left + wooden desk on the right
+  drawProp(ctx, "sofa", sofaX, groundY - (isPortrait ? 78 : 66), { scale: isPortrait ? 1.02 : 0.9, t });
+  drawProp(ctx, "desk", deskX, groundY - (isPortrait ? 132 : 112), { scale: isPortrait ? 1.0 : 0.88, t });
+
+  // Real physical tasks piling up on the desk (NO text boxes!)
+  const deskTopY = groundY - (isPortrait ? 148 : 126);
+  const drop1 = spring(clamp(lt * 2.0, 0, 5), 14, 0.8);
+  const drop2 = spring(clamp((lt - 0.35) * 2.0, 0, 5), 14, 0.8);
+  const drop3 = spring(clamp((lt - 0.7) * 2.0, 0, 5), 14, 0.8);
+
+  drawProp(ctx, "book_stack", deskX - (isPortrait ? 68 : 60), lerp(deskTopY - 120, deskTopY - 34, clamp(drop1, 0, 1.04)), {
+    scale: isPortrait ? 0.96 : 0.84,
+    t,
+  });
+  drawProp(ctx, "laptop", deskX + (isPortrait ? 58 : 54), lerp(deskTopY - 120, deskTopY - 36, clamp(drop2, 0, 1.04)), {
+    scale: isPortrait ? 0.92 : 0.82,
+    t,
+  });
+  drawProp(ctx, "coffee_mug", deskX - (isPortrait ? 8 : 6), deskTopY - 22, { scale: 0.72, t });
+  drawProp(ctx, "sneakers", deskX - 10, lerp(groundY - 70, groundY - 18, clamp(drop3, 0, 1.04)), {
+    scale: isPortrait ? 0.95 : 0.84,
+    t,
+  });
+
+  // Minh slumping exhausted on the sofa, eyes glancing anxiously at the cluttered desk
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
+    x: sofaX - 10,
+    y: groundY - 138 * charScale,
+    scale: charScale,
+    facing: 1,
+    mood: "worried",
+    pose: lt < 1.1 ? "slump" : "overwhelmed",
+    speaking: lt > 0.2 && lt < 3.1,
+    lookAt: { x: deskX, y: deskTopY - 40 },
+    reaction: lt > 1.2 ? "sigh" : "sweat",
+    t,
+  });
+
+  drawSpeechBubble(st, "Nhiều việc quá...", minh.headTop.x + (isPortrait ? 56 : 36), minh.headTop.y - 68, {
+    bg: C.card,
+    border: C.coral,
+    color: C.coral,
+    tailSide: "left",
+    alpha: Easing.easeOutCubic(clamp((lt - 0.55) / 0.35, 0, 1)),
+    size: isPortrait ? 26 : 23,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ACT 2: Live Character-to-Character & Prop Interaction (3.55 – 10.15s)
+// ---------------------------------------------------------------------------
+
+function drawAct2Interact(st, lt, t) {
+  const { ctx, W, isPortrait } = st;
+  const groundY = isPortrait ? 1170 : 725;
+  drawStoryEnvironment(st, { kind: "room", groundY, t, windowTime: "day" });
+  drawStoryHeader(st, lt, "QUY TẮC 2 PHÚT BẮT ĐẦU", false);
+
+  const charScale = isPortrait ? 1.54 : 1.32;
+  const minhX = isPortrait ? W * 0.28 : W * 0.34;
+  const lanTargetX = isPortrait ? W * 0.72 : W * 0.66;
+  const lanEnter = Easing.easeOutCubic(clamp(lt / 0.75, 0, 1));
+  const lanX = lerp(W + 170, lanTargetX, lanEnter);
+
+  drawGroundShadow(ctx, minhX, groundY, 90, 17);
+  drawGroundShadow(ctx, lanX, groundY, 90, 17);
+
+  // Phases:
+  // 0.0..1.35s: Lan walks in & taps/encourages Minh
+  // 1.35..2.8s: Lan passes glowing 2:00 stopwatch from her exact frontHand -> Minh's frontHand
+  // 3.4..6.6s: Minh opens & reads a real flipping book in his hands while sneakers + sprout appear!
+  const passP = Easing.easeInOutCubic(clamp((lt - 1.3) / 1.25, 0, 1));
+  const caught = passP > 0.84;
+  const readPhase = lt >= 3.45;
+
+  const minhMood = readPhase ? "happy" : caught ? "surprised" : "worried";
+  const minhPose = readPhase ? "hold" : caught ? "receive" : "idle";
+  const lanPose =
+    lanEnter < 0.95
+      ? "walk"
+      : readPhase
+        ? "point"
+        : passP > 0.08 && passP < 0.92
+          ? "offer"
+          : lt < 1.3
+            ? "pat"
+            : "idle";
+
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
+    x: minhX,
+    y: groundY - 138 * charScale,
+    scale: charScale,
+    facing: 1,
+    mood: minhMood,
+    pose: minhPose,
+    speaking: lt > 3.6 && lt < 6.4,
+    lookAt: readPhase ? { x: minhX + 120, y: groundY - 160 } : { x: lanX, y: groundY - 260 },
+    reaction: caught && !readPhase ? "idea" : null,
+    t,
+  });
+
+  const lan = drawStoryCharacter(ctx, CHAR_LAN, {
+    x: lanX,
+    y: groundY - 138 * charScale,
+    scale: charScale,
+    facing: -1,
+    mood: "happy",
+    pose: lanPose,
+    speaking: lt > 0.15 && lt < 3.3,
+    lookAt: { x: minhX, y: groundY - 260 },
+    t,
+  });
+
+  // Hand-to-hand glowing 2:00 stopwatch arc (attached directly to exact world hand anchors!)
+  if (!readPhase && lanEnter > 0.4) {
+    const timerX = lerp(lan.frontHand.x, minh.frontHand.x, passP);
+    const arcLift = Math.sin(passP * Math.PI) * (isPortrait ? 120 : 88);
+    const timerY = lerp(lan.frontHand.y, minh.frontHand.y, passP) - arcLift;
+    drawProp(ctx, "stopwatch", timerX, timerY, { scale: isPortrait ? 1.0 : 0.86, t, progress: 0.72, label: "2:00" });
+  }
+
+  // Real physical props when Minh says "mở một trang sách, hay đi bộ đúng hai phút đầu tiên"
+  if (readPhase) {
+    const propPop = spring(clamp((lt - 3.45) * 2.2, 0, 5), 14, 0.78);
+    // Real flipping open book held directly in Minh's hands!
+    drawProp(ctx, "open_book", minh.frontHand.x + 18, minh.frontHand.y - 8, {
+      scale: (isPortrait ? 1.05 : 0.9) * clamp(propPop, 0.2, 1.05),
+      t,
+    });
+
+    // Floating 2:00 timer glowing cleanly above both heads + active running sneakers on the floor
+    drawProp(ctx, "stopwatch", W * 0.5, groundY - (isPortrait ? 560 : 445), {
+      scale: (isPortrait ? 0.92 : 0.78) * clamp(propPop, 0.2, 1.04),
+      t,
+      progress: 0.85,
+      label: "2:00",
+    });
+
+    const walkPop = spring(clamp((lt - 4.7) * 2.2, 0, 5), 14, 0.78);
+    if (lt > 4.65) {
+      drawProp(ctx, "sneakers", W * 0.5, groundY - 22, {
+        scale: (isPortrait ? 1.1 : 0.95) * clamp(walkPop, 0.2, 1.05),
+        t,
+      });
+    }
+  }
+
+  // Alternating speech bubbles anchored to speaker heads
+  if (lt < 3.4) {
+    drawSpeechBubble(st, "Thử 2 phút thôi!", lan.headTop.x - 16, lan.headTop.y - 68, {
+      bg: C.tealSoft,
+      border: C.teal,
+      color: C.navy,
+      tailSide: "right",
+      alpha: Easing.easeOutCubic(clamp((lt - 0.5) / 0.35, 0, 1)),
+      size: isPortrait ? 27 : 23,
+    });
+  } else {
+    drawSpeechBubble(st, "Mở 1 trang sách ngay!", minh.headTop.x + 36, minh.headTop.y - 68, {
+      bg: C.amberSoft,
+      border: C.amber,
+      color: C.navy,
+      tailSide: "left",
+      alpha: Easing.easeOutCubic(clamp((lt - 3.65) / 0.35, 0, 1)),
+      size: isPortrait ? 26 : 22,
+    });
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ACT 3: Pushing First Domino + Shattering Mental Inertia (10.15 – 14.4s)
+// ---------------------------------------------------------------------------
+
+function drawAct3Domino(st, lt, t) {
+  const { ctx, W, safe, isPortrait } = st;
+  const groundY = isPortrait ? 1170 : 725;
+  drawStoryEnvironment(st, { kind: "night_stage", groundY, t });
+  drawStoryHeader(st, lt, "PHÁ VỠ SỨC Ì TRONG ĐẦU", true);
+
+  const charScale = isPortrait ? 1.44 : 1.28;
+  const pushMove = Easing.easeOutCubic(clamp((lt - 0.6) / 0.45, 0, 1));
+  const minhX = lerp(safe.left + (isPortrait ? 118 : 220), safe.left + (isPortrait ? 168 : 276), pushMove);
+
+  drawGroundShadow(ctx, minhX, groundY, 84, 16, true);
+
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
+    x: minhX,
+    y: groundY - 138 * charScale,
+    scale: charScale,
+    facing: 1,
+    mood: lt > 2.3 ? "happy" : "determined",
+    pose: lt > 2.5 ? "celebrate" : lt > 0.55 ? "push" : "idle",
+    speaking: lt > 0.2 && lt < 4.0,
+    lookAt: { x: minhX + 360, y: groundY - 160 },
+    reaction: lt > 2.4 ? "spark" : null,
+    t,
+  });
+
+  // 4 cascading domino tiles growing from "2P" -> "THÓI QUEN"
+  const tiles = [
+    { label: "2P", h: isPortrait ? 150 : 120, w: isPortrait ? 44 : 40, color: C.coral, trigger: 0.98 },
+    { label: "10P", h: isPortrait ? 225 : 178, w: isPortrait ? 52 : 48, color: C.amber, trigger: 1.42 },
+    { label: "30P", h: isPortrait ? 310 : 242, w: isPortrait ? 60 : 56, color: C.teal, trigger: 1.88 },
+    { label: "THÓI QUEN", h: isPortrait ? 410 : 320, w: isPortrait ? 72 : 68, color: C.ivory, trigger: 2.36 },
+  ];
+
+  const startX = minhX + (isPortrait ? 165 : 215);
+  const stepX = isPortrait ? 156 : 235;
+
+  tiles.forEach((tl, idx) => {
+    const tx = startX + idx * stepX;
+    const fallP = Easing.easeInOutCubic(clamp((lt - tl.trigger) / 0.52, 0, 1));
+    const maxAngle = idx === tiles.length - 1 ? 1.18 : 0.88;
+    const angle = fallP * maxAngle;
+
+    ctx.save();
+    ctx.translate(tx, groundY);
+    ctx.rotate(angle);
+    ctx.fillStyle = tl.color;
+    ctx.shadowColor = withAlpha(tl.color, 0.35);
+    ctx.shadowBlur = 18;
+    ctx.beginPath();
+    ctx.roundRect(-tl.w * 0.5, -tl.h, tl.w, tl.h, 10);
+    ctx.fill();
+    ctx.shadowColor = "transparent";
+
+    ctx.save();
+    ctx.translate(0, -tl.h * 0.5);
+    ctx.rotate(-Math.PI * 0.5);
+    ctx.fillStyle = idx === 3 || idx === 1 ? C.night : C.ivory;
+    ctx.font = `900 ${idx === 3 ? (isPortrait ? 26 : 24) : isPortrait ? 24 : 21}px ${F.mono}`;
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(tl.label, 0, 0);
+    ctx.restore();
+    ctx.restore();
+
+    const ringP = clamp((lt - tl.trigger) / 0.65, 0, 1);
+    if (ringP > 0 && ringP < 1) {
+      ctx.save();
+      ctx.strokeStyle = withAlpha(tl.color, (1 - ringP) * 0.78);
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.arc(tx, groundY - tl.h * 0.7, 16 + ringP * 58, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+  });
+
+  // Glowing golden burst when the giant "THÓI QUEN" domino falls
+  if (lt > 2.38) {
+    drawConfettiBurst(ctx, startX + stepX * 3, groundY - 220, clamp((lt - 2.38) / 1.4, 0, 1), "domino-burst");
+  }
+}
+
+// ---------------------------------------------------------------------------
+// ACT 4: 30-Day Park Path — Running Across Steps With Evolving Real Objects (14.4 – 17.9s)
+// ---------------------------------------------------------------------------
+
+function drawAct4Growth(st, lt, t) {
+  const { ctx, safe, isPortrait } = st;
+  const baseY = isPortrait ? 1195 : 735;
+  drawStoryEnvironment(st, { kind: "park", groundY: baseY, t });
+  drawStoryHeader(st, lt, "HIỆU ỨNG TÍCH LŨY 30 NGÀY", false);
+
+  const stepsData = [
+    { day: "NGÀY 1", pct: "2 phút", h: isPortrait ? 125 : 92, color: "#94A3B8", prop: "open_book", pScale: 0.65 },
+    { day: "NGÀY 7", pct: "10 phút", h: isPortrait ? 225 : 168, color: C.teal, prop: "sneakers", pScale: 0.72 },
+    { day: "NGÀY 15", pct: "20 phút", h: isPortrait ? 330 : 246, color: C.amber, prop: "plant_pot", pScale: 0.78, prog: 0.6 },
+    { day: "NGÀY 30", pct: "TỰ ĐỘNG", h: isPortrait ? 445 : 326, color: C.coral, prop: "trophy", pScale: 0.92 },
+  ];
+
+  const gap = isPortrait ? 24 : 44;
+  const stepW = (safe.w - gap * 3) / 4;
+
+  const climbT = clamp((lt - 0.18) / 2.5, 0, 1);
+  const segFloat = climbT * 3;
+  const sIdx = Math.min(2, Math.floor(segFloat));
+  const sFrac = segFloat - sIdx;
+
+  const stepCenters = stepsData.map((sd, i) => ({
+    x: safe.left + i * (stepW + gap) + stepW * 0.5,
+    topY: baseY - sd.h,
+  }));
+
+  stepsData.forEach((sd, idx) => {
+    const sp = Easing.easeOutCubic(clamp((lt - idx * 0.15) / 0.42, 0, 1));
+    const sx = safe.left + idx * (stepW + gap);
+    const sh = sd.h * sp;
+    const sy = baseY - sh;
+
+    ctx.save();
+    ctx.fillStyle = sd.color;
+    ctx.beginPath();
+    ctx.roundRect(sx, sy, stepW, Math.max(8, sh), [14, 14, 4, 4]);
+    ctx.fill();
+    ctx.restore();
+
+    // Real milestone prop resting on each step once unlocked!
+    if (sp > 0.72) {
+      drawProp(ctx, sd.prop, sx + stepW * 0.5, sy - 28, {
+        scale: sd.pScale * (isPortrait ? 1.0 : 0.9),
+        progress: sd.prog || 1,
+        t,
+      });
+    }
+
+    if (sp > 0.45) {
+      st.drawText(sd.day, sx + stepW * 0.5, baseY + (isPortrait ? 36 : 28), {
+        size: isPortrait ? 22 : 20,
+        weight: 800,
+        family: F.mono,
+        color: idx === 3 ? C.coral : C.navy,
+        align: "center",
+        baseline: "middle",
+      });
+      st.drawText(sd.pct, sx + stepW * 0.5, sy + (isPortrait ? 44 : 34), {
+        size: isPortrait ? 24 : 21,
+        weight: 900,
+        family: F.sans,
+        color: idx === 2 ? C.night : C.ivory,
+        align: "center",
+        baseline: "middle",
+        maxWidth: stepW - 18,
+      });
+    }
+  });
+
+  // Minh actively running/hopping from Day 1 -> Day 30!
+  const charScale = isPortrait ? 1.12 : 1.0;
+  const curX = lerp(stepCenters[sIdx].x, stepCenters[sIdx + 1].x, sFrac);
+  const curGroundY = lerp(stepCenters[sIdx].topY, stepCenters[sIdx + 1].topY, sFrac);
+  const hopArc = climbT < 0.99 ? Math.sin(sFrac * Math.PI) * 68 : 0;
+
+  drawStoryCharacter(ctx, CHAR_MINH, {
+    x: curX,
+    y: curGroundY - hopArc - 138 * charScale - 24,
+    scale: charScale,
+    facing: 1,
+    mood: climbT > 0.85 ? "happy" : "determined",
+    pose: climbT > 0.92 ? "celebrate" : "run",
+    speaking: lt > 0.2 && lt < 3.2,
+    lookAt: { x: stepCenters[3].x, y: stepCenters[3].topY - 80 },
+    reaction: climbT > 0.92 ? "spark" : null,
+    t,
+  });
+}
+
+// ---------------------------------------------------------------------------
+// ACT 5: Sunset Living Room — Live High-Five + Story Props Around Them (17.9 – 22.0s)
+// ---------------------------------------------------------------------------
+
+function drawAct5Finale(st, lt, t) {
+  const { ctx, W, safe, isPortrait } = st;
+  const groundY = isPortrait ? 1200 : 742;
+  drawStoryEnvironment(st, { kind: "room", groundY, t, windowTime: "sunset", showWindow: false });
+
+  const pop = spring(clamp(lt * 1.6, 0, 5), 14, 0.8);
+  const enter = Easing.easeOutCubic(clamp(lt / 0.45, 0, 1));
+
+  const cardW = isPortrait ? safe.w : 1380;
+  const cardH = isPortrait ? 390 : 268;
+  const cardX = W * 0.5 - cardW * 0.5;
+  const cardY = isPortrait ? 190 : 96;
+
+  ctx.save();
+  ctx.translate(W * 0.5, cardY + cardH * 0.5);
+  const sc = lerp(0.9, 1, clamp(pop, 0, 1.04));
+  ctx.scale(sc, sc);
+  ctx.translate(-W * 0.5, -(cardY + cardH * 0.5));
+
+  ctx.shadowColor = "rgba(22, 29, 47, 0.18)";
+  ctx.shadowBlur = 34;
+  ctx.shadowOffsetY = 12;
+  ctx.fillStyle = C.night;
+  ctx.beginPath();
+  ctx.roundRect(cardX, cardY, cardW, cardH, 24);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+  ctx.strokeStyle = C.amber;
+  ctx.lineWidth = 3.5;
+  ctx.stroke();
+
+  st.drawChip("THÔNG ĐIỆP HÔM NAY", W * 0.5, cardY + (isPortrait ? 44 : 34), {
+    align: "center",
+    size: isPortrait ? 20 : 17,
+    bg: C.coral,
+    border: null,
+    color: C.ivory,
+    family: F.mono,
+    alpha: enter,
+  });
+
+  if (isPortrait) {
+    st.drawText("KHÔNG CẦN HOÀN HẢO", W * 0.5, cardY + 168, {
+      size: 56,
+      weight: 900,
+      family: F.serif,
+      color: C.ivory,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 72,
+      alpha: enter,
+    });
+    st.drawText("CHỈ CẦN BẮT ĐẦU 2 PHÚT.", W * 0.5, cardY + 252, {
+      size: 54,
+      weight: 900,
+      family: F.serif,
+      color: C.amber,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 72,
+      alpha: enter,
+    });
+  } else {
+    st.drawText("KHÔNG CẦN HOÀN HẢO — CHỈ CẦN BẮT ĐẦU 2 PHÚT.", W * 0.5, cardY + 148, {
+      size: 46,
+      weight: 900,
+      family: F.serif,
+      color: C.amber,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 96,
+      alpha: enter,
+    });
+  }
+
+  st.drawText("LƯU LẠI & THỬ NGAY HÔM NAY", W * 0.5, cardY + cardH - (isPortrait ? 46 : 38), {
+    size: isPortrait ? 20 : 18,
+    weight: 700,
+    family: F.mono,
+    color: "#CBD5E1",
+    align: "center",
+    baseline: "middle",
+    alpha: enter,
+  });
+  ctx.restore();
+
+  // Minh & Lan step together and physically HIGH-FIVE!
+  const charScale = isPortrait ? 1.52 : 1.24;
+  const approach = Easing.easeOutCubic(clamp(lt / 0.65, 0, 1));
+  const sep = lerp(isPortrait ? 165 : 180, isPortrait ? 105 : 88, approach);
+  const leftX = W * 0.5 - sep;
+  const rightX = W * 0.5 + sep;
+
+  drawGroundShadow(ctx, leftX, groundY, 85, 16);
+  drawGroundShadow(ctx, rightX, groundY, 85, 16);
+
+  // Story objects flanking them on the floor (blooming plant + open book + sneakers)
+  drawProp(ctx, "plant_pot", leftX - (isPortrait ? 175 : 220), groundY - 36, {
+    scale: isPortrait ? 1.0 : 0.88,
+    progress: 1.0,
+    t,
+  });
+  drawProp(ctx, "open_book", rightX + (isPortrait ? 175 : 220), groundY - 26, {
+    scale: isPortrait ? 0.92 : 0.82,
+    t,
+  });
+
+  const minh = drawStoryCharacter(ctx, CHAR_MINH, {
+    x: leftX,
+    y: groundY - 138 * charScale,
+    scale: charScale,
+    facing: 1,
+    mood: "happy",
+    pose: "highfive",
+    speaking: false,
+    lookAt: { x: rightX, y: groundY - 250 },
+    reaction: lt > 0.75 ? "heart" : null,
+    t,
+  });
+
+  const lan = drawStoryCharacter(ctx, CHAR_LAN, {
+    x: rightX,
+    y: groundY - 138 * charScale,
+    scale: charScale,
+    facing: -1,
+    mood: "happy",
+    pose: "highfive",
+    speaking: lt > 0.1 && lt < 3.2,
+    lookAt: { x: leftX, y: groundY - 250 },
+    t,
+  });
+
+  // Confetti & golden spark exploding right where their two high-five hands meet!
+  const meetX = (minh.frontHand.x + lan.frontHand.x) * 0.5;
+  const meetY = (minh.frontHand.y + lan.frontHand.y) * 0.5;
+  if (lt > 0.62) {
+    drawConfettiBurst(ctx, meetX, meetY, clamp((lt - 0.62) / 1.8, 0, 1), "finale-highfive");
+  }
+  drawProp(ctx, "stopwatch", W * 0.5, groundY - (isPortrait ? 38 : 34), {
+    scale: isPortrait ? 0.74 : 0.64,
+    t,
+    progress: 1,
+    label: "2:00",
+  });
+}
+
+// ---------------------------------------------------------------------------
+// Main Deterministic Render Loop (No top badge, no speaker tag, no bottom rail)
+// ---------------------------------------------------------------------------
+
+stage.start((t, st) => {
+  const { index, scene, localT } = resolveScene(t, SCENES);
+  const dark = scene.dark;
+
+  drawStoryBackdrop(st, t, { dark, warmMix: index === 4 ? 0.55 : 0 });
+
+  const camZoom = 1 + Math.sin(t * 0.65) * 0.007;
+  const camX = Math.sin(t * 0.42) * 3;
+  const camY = Math.cos(t * 0.38) * 2.5;
+
+  st.useCamera({ zoom: camZoom, x: camX, y: camY, shake: 0, t, seed: 404 }, () => {
+    if (index === 0) drawAct1Overwhelm(st, localT, t);
+    else if (index === 1) drawAct2Interact(st, localT, t);
+    else if (index === 2) drawAct3Domino(st, localT, t);
+    else if (index === 3) drawAct4Growth(st, localT, t);
+    else drawAct5Finale(st, localT, t);
+  });
+
+  drawCutTransition(st, t, CUTS, "flash", {
+    window: 0.16,
+    color: dark ? C.night : C.cream,
+  });
+
+  drawStoryWordCaptions(st, t, CAPTIONS);
+});
+</script>
+</body>
+</html>

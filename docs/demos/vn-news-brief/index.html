@@ -1,0 +1,1366 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bản Tin 24 Giây: Kinh Tế Số &amp; Làn Sóng AI Việt Nam · vn-news-brief</title>
+</head>
+<body>
+<script type="module">
+import { ExplainerStage } from "../../runtime/stage.js";
+import { clamp, lerp, smoothstep, spring, Easing, noise2D, withAlpha } from "../../runtime/motion.js";
+import { resolveScene, drawCutTransition, drawStyledCaptions } from "../../runtime/cinema.js";
+
+const SANS = '"Noto Sans", Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif';
+const SERIF = '"Noto Serif", Georgia, "Times New Roman", serif';
+const MONO = '"Noto Sans Mono", Menlo, Consolas, monospace';
+
+const C = {
+  paper: "#F6F2E9",
+  paperAlt: "#ECE5D6",
+  card: "#FFFDF9",
+  navy: "#0F2342",
+  navyMid: "#1E3A66",
+  navySoft: "#DCE5F2",
+  red: "#C81E2B",
+  redDark: "#8F121D",
+  redSoft: "#FBE6E8",
+  teal: "#0D7A6F",
+  tealSoft: "#E0F2F0",
+  slate: "#4A5568",
+  rule: "#CFC7B8",
+  white: "#FFFDF9",
+};
+
+const SCENES = [
+  { id: "lead", title: "Tiêu Điểm", start: 0.0, end: 5.5 },
+  { id: "drivers", title: "3 Động Lực", start: 5.5, end: 11.0 },
+  { id: "chart", title: "Quy Mô 2025", start: 11.0, end: 16.5 },
+  { id: "balance", title: "Cơ Hội & Rủi Ro", start: 16.5, end: 22.0 },
+  { id: "takeaway", title: "Điểm Chốt", start: 22.0, end: 28.0 },
+];
+const CUTS = SCENES.slice(1).map((s) => s.start);
+
+const CAPTIONS = [
+  {
+    start: 0.15,
+    end: 5.38,
+    text: "Bản tin nhanh hôm nay: kinh tế số Việt Nam giữ tốc độ tăng trưởng trên 20% mỗi năm.",
+  },
+  {
+    start: 5.65,
+    end: 10.85,
+    text: "Ba động lực dẫn dắt gồm thương mại điện tử, thanh toán không tiền mặt và đầu tư hạ tầng AI.",
+  },
+  {
+    start: 11.15,
+    end: 16.38,
+    text: "Quy mô thị trường dự báo chạm mốc 39 tỷ đô la, tạo áp lực cạnh tranh trực tiếp lên doanh nghiệp.",
+  },
+  {
+    start: 16.65,
+    end: 21.85,
+    text: "Cơ hội tối ưu chi phí rất rõ, nhưng thiếu nhân lực chuyên sâu và rủi ro dữ liệu đang cấp bách.",
+  },
+  {
+    start: 22.15,
+    end: 27.6,
+    text: "Tóm lại: chuẩn hóa dữ liệu và ứng dụng AI sớm sẽ quyết định lợi thế trong hai năm tới.",
+  },
+];
+
+const EVENTS = [
+  { t: 0.05, sfx: "chime", gain: 0.72 },
+  { t: 1.05, sfx: "data_tick", gain: 0.55 },
+  { t: 1.35, sfx: "data_tick", gain: 0.55 },
+  { t: 1.65, sfx: "pop", gain: 0.65 },
+  { t: 5.5, sfx: "paper_flip", gain: 0.74 },
+  { t: 5.95, sfx: "pop", gain: 0.62 },
+  { t: 6.55, sfx: "pop", gain: 0.66 },
+  { t: 7.15, sfx: "pop", gain: 0.7 },
+  { t: 11.0, sfx: "whoosh", gain: 0.7 },
+  { t: 12.1, sfx: "data_tick", gain: 0.56 },
+  { t: 12.95, sfx: "chime", gain: 0.68 },
+  { t: 16.5, sfx: "paper_flip", gain: 0.74 },
+  { t: 17.5, sfx: "click", gain: 0.6 },
+  { t: 18.4, sfx: "click", gain: 0.6 },
+  { t: 22.0, sfx: "whoosh", gain: 0.72 },
+  { t: 22.8, sfx: "sub_drop", gain: 0.7 },
+  { t: 24.3, sfx: "chime", gain: 0.62 },
+];
+
+const DRIVERS = [
+  {
+    num: "01",
+    kind: "ecom",
+    metric: "25 TỶ USD",
+    title: "Thương mại điện tử",
+    desc: "Mở rộng bán lẻ trực tuyến và logistics giao nhanh toàn quốc.",
+  },
+  {
+    num: "02",
+    kind: "pay",
+    metric: "+48%",
+    title: "Thanh toán số",
+    desc: "Giao dịch QR và ví điện tử phủ rộng từ đô thị tới địa phương.",
+  },
+  {
+    num: "03",
+    kind: "ai",
+    metric: "3×",
+    title: "Hạ tầng AI & Cloud",
+    desc: "Làn sóng đầu tư trung tâm dữ liệu và ứng dụng AI doanh nghiệp.",
+  },
+];
+
+const CHART_DATA = [
+  { year: "2021", val: 21, highlight: false },
+  { year: "2022", val: 23, highlight: false },
+  { year: "2023", val: 30, highlight: false },
+  { year: "2024", val: 36, highlight: false },
+  { year: "2025*", val: 39, highlight: true },
+];
+
+const PROS = [
+  { stat: "-35%", title: "Chi phí vận hành", desc: "Tự động hóa quy trình báo cáo, chăm sóc và xử lý đơn hàng." },
+  { stat: "+2,4×", title: "Tốc độ mở rộng", desc: "Đưa sản phẩm và dịch vụ số Việt Nam ra thị trường khu vực." },
+];
+
+const CONS = [
+  { stat: "150K", title: "Thiếu nhân lực AI", desc: "Khoảng trống lớn về kỹ sư dữ liệu và chuyên gia triển khai thực tế." },
+  { stat: "3,2×", title: "Rủi ro an ninh mạng", desc: "Yêu cầu bảo vệ dữ liệu khách hàng và tuân thủ pháp lý chặt hơn." },
+];
+
+const ACTIONS = [
+  { num: "01", label: "Chuẩn hóa dữ liệu", note: "Sạch & đồng bộ hóa" },
+  { num: "02", label: "Đào tạo AI nội bộ", note: "Nâng năng suất đội ngũ" },
+  { num: "03", label: "Tối ưu trải nghiệm số", note: "Giữ chân khách hàng" },
+];
+
+const stage = new ExplainerStage({
+  id: "vn-news-brief",
+  title: "Bản Tin Nhanh: Kinh Tế Số & Làn Sóng AI Việt Nam",
+  bg: C.paper,
+  duration: 28,
+  fps: 30,
+  chapters: SCENES.map((s) => ({ start: s.start, end: s.end, title: s.title })),
+  events: EVENTS,
+  captions: CAPTIONS,
+});
+stage.meta.bgm = "finance_drive";
+stage.meta.voice = "mai_anh";
+stage.meta.speed = 1.05;
+stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
+
+// ---------- Paper Backdrop & Broadcast Chrome ----------
+
+function drawPaperBackdrop(st, t) {
+  const { ctx, W, H, safe, isPortrait } = st;
+  ctx.save();
+  ctx.fillStyle = C.paper;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle warm archival vignette around outer edges
+  const rg = ctx.createRadialGradient(W * 0.5, H * 0.42, Math.min(W, H) * 0.16, W * 0.5, H * 0.5, Math.max(W, H) * 0.82);
+  rg.addColorStop(0, "rgba(255, 253, 249, 0.55)");
+  rg.addColorStop(1, "rgba(186, 174, 152, 0.22)");
+  ctx.fillStyle = rg;
+  ctx.fillRect(0, 0, W, H);
+
+  // Fine editorial column guidelines (newsprint grid)
+  const cols = isPortrait ? 4 : 6;
+  ctx.strokeStyle = "rgba(15, 35, 66, 0.045)";
+  ctx.lineWidth = 1;
+  for (let i = 0; i <= cols; i++) {
+    const gx = safe.left + (safe.w / cols) * i;
+    ctx.beginPath();
+    ctx.moveTo(gx, safe.top - 24);
+    ctx.lineTo(gx, safe.bottom + 24);
+    ctx.stroke();
+  }
+
+  // Deterministic subtle newsprint fiber dots
+  const step = isPortrait ? 54 : 60;
+  for (let y = 32; y < H; y += step) {
+    for (let x = 32; x < W; x += step) {
+      const n = noise2D(x * 0.03, y * 0.03, 41);
+      if (n < 0.28) continue;
+      ctx.fillStyle = withAlpha(C.navy, (n - 0.28) * 0.06);
+      ctx.fillRect(x, y, 2, 2);
+    }
+  }
+
+  // Slow horizontal ticker line accent along very top edge
+  ctx.fillStyle = C.navy;
+  ctx.fillRect(0, 0, W, isPortrait ? 10 : 8);
+  const progressW = (t / Math.max(0.1, st.meta.duration)) * W;
+  ctx.fillStyle = C.red;
+  ctx.fillRect(0, 0, progressW, isPortrait ? 10 : 8);
+  ctx.restore();
+}
+
+function drawBroadcastMasthead(st, t, sceneIdx) {
+  const { ctx, safe, isPortrait } = st;
+  const topY = isPortrait ? 62 : 34;
+  const barH = isPortrait ? 46 : 42;
+  const cy = topY + barH * 0.5;
+
+  ctx.save();
+  // Pulsing live crimson indicator square
+  const pulse = 0.55 + 0.45 * Math.sin(t * 6.0);
+  const dotSize = isPortrait ? 14 : 12;
+  ctx.fillStyle = withAlpha(C.red, pulse);
+  ctx.fillRect(safe.left, cy - dotSize * 0.5, dotSize, dotSize);
+
+  // Subtle vertical separator between masthead title and section label
+  const divX = safe.left + (isPortrait ? 228 : 216);
+  ctx.strokeStyle = C.rule;
+  ctx.lineWidth = 1.5;
+  ctx.beginPath();
+  ctx.moveTo(divX, topY + 7);
+  ctx.lineTo(divX, topY + barH - 7);
+  ctx.stroke();
+
+  // Double editorial bottom rule (navy + crimson accent)
+  const ruleY = topY + barH + 8;
+  ctx.fillStyle = C.navy;
+  ctx.fillRect(safe.left, ruleY, safe.w, 2.5);
+  ctx.fillStyle = C.red;
+  ctx.fillRect(safe.left, ruleY, isPortrait ? 190 : 240, 3.5);
+  ctx.restore();
+
+  st.drawText("BẢN TIN NHANH", safe.left + (isPortrait ? 24 : 22), cy, {
+    size: isPortrait ? 22 : 20,
+    weight: 900,
+    family: SANS,
+    color: C.navy,
+    baseline: "middle",
+    letterSpacing: 1.2,
+  });
+
+  st.drawText("KINH TẾ & CÔNG NGHỆ", divX + 16, cy, {
+    size: isPortrait ? 18 : 16,
+    weight: 700,
+    family: MONO,
+    color: C.red,
+    baseline: "middle",
+  });
+
+  const rightLabel = `PHẦN 0${sceneIdx + 1}/05 · VIỆT NAM`;
+  st.drawText(rightLabel, safe.right, cy, {
+    size: isPortrait ? 17 : 16,
+    weight: 700,
+    family: MONO,
+    color: C.slate,
+    align: "right",
+    baseline: "middle",
+  });
+}
+
+function drawEditorialCard(ctx, x, y, w, h, opts = {}) {
+  const {
+    bg = C.card,
+    border = C.rule,
+    topBar = C.navy,
+    topBarH = 5,
+    radius = 8,
+    shadow = true,
+  } = opts;
+  ctx.save();
+  if (shadow) {
+    ctx.shadowColor = "rgba(15, 35, 66, 0.08)";
+    ctx.shadowBlur = 22;
+    ctx.shadowOffsetY = 8;
+  }
+  ctx.fillStyle = bg;
+  ctx.beginPath();
+  ctx.roundRect(x, y, w, h, radius);
+  ctx.fill();
+  ctx.shadowColor = "transparent";
+
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 1.5;
+  ctx.stroke();
+
+  if (topBar && topBarH > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.roundRect(x, y, w, h, radius);
+    ctx.clip();
+    ctx.fillStyle = topBar;
+    ctx.fillRect(x, y, w, topBarH);
+    ctx.restore();
+  }
+  ctx.restore();
+}
+
+function drawDriverIcon(ctx, kind, cx, cy, r) {
+  ctx.save();
+  ctx.translate(cx, cy);
+  ctx.fillStyle = C.navySoft;
+  ctx.beginPath();
+  ctx.arc(0, 0, r, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = C.navy;
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.lineJoin = "round";
+
+  if (kind === "ecom") {
+    // Crisp shopping bag + growth dot
+    ctx.strokeRect(-r * 0.36, -r * 0.14, r * 0.72, r * 0.56);
+    ctx.beginPath();
+    ctx.arc(0, -r * 0.14, r * 0.2, Math.PI, 0);
+    ctx.stroke();
+    ctx.fillStyle = C.red;
+    ctx.beginPath();
+    ctx.arc(r * 0.22, r * 0.24, r * 0.1, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === "pay") {
+    // Contactless card + crimson signal arcs
+    ctx.strokeRect(-r * 0.42, -r * 0.26, r * 0.84, r * 0.52);
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(-r * 0.42, -r * 0.08, r * 0.84, r * 0.12);
+    ctx.strokeStyle = C.red;
+    ctx.beginPath();
+    ctx.arc(r * 0.18, r * 0.14, r * 0.12, -0.8, 0.8);
+    ctx.stroke();
+  } else {
+    // AI chip + crimson core
+    ctx.strokeRect(-r * 0.3, -r * 0.3, r * 0.6, r * 0.6);
+    for (let i = -1; i <= 1; i += 2) {
+      ctx.beginPath();
+      ctx.moveTo(i * r * 0.14, -r * 0.3);
+      ctx.lineTo(i * r * 0.14, -r * 0.46);
+      ctx.moveTo(i * r * 0.14, r * 0.3);
+      ctx.lineTo(i * r * 0.14, r * 0.46);
+      ctx.moveTo(-r * 0.3, i * r * 0.14);
+      ctx.lineTo(-r * 0.46, i * r * 0.14);
+      ctx.moveTo(r * 0.3, i * r * 0.14);
+      ctx.lineTo(r * 0.46, i * r * 0.14);
+      ctx.stroke();
+    }
+    ctx.fillStyle = C.red;
+    ctx.fillRect(-r * 0.12, -r * 0.12, r * 0.24, r * 0.24);
+  }
+  ctx.restore();
+}
+
+function drawSectionHeader(st, lt, kicker, title) {
+  const { safe, isPortrait } = st;
+  const enter = Easing.easeOutCubic(clamp(lt / 0.35, 0, 1));
+  const yBase = isPortrait ? 172 : 118;
+  const slideY = lerp(16, 0, enter);
+
+  st.drawChip(kicker, safe.left, yBase + slideY, {
+    size: isPortrait ? 19 : 17,
+    bg: C.redSoft,
+    border: withAlpha(C.red, 0.35),
+    color: C.red,
+    family: MONO,
+    alpha: enter,
+    radius: 5,
+    padX: 14,
+    padY: 7,
+  });
+
+  st.drawText(title, safe.left, yBase + (isPortrait ? 86 : 74) + slideY, {
+    size: isPortrait ? 46 : 48,
+    weight: 900,
+    family: SERIF,
+    color: C.navy,
+    baseline: "middle",
+    maxWidth: safe.w,
+    alpha: enter,
+  });
+}
+
+// ---------- ACT 1: Breaking Lead & Animated KPI ----------
+
+function drawAct1Lead(st, lt, t) {
+  const { ctx, safe, isPortrait } = st;
+  const enter = Easing.easeOutCubic(clamp(lt / 0.42, 0, 1));
+  const cardPop = spring(clamp((lt - 0.28) * 1.4, 0, 5), 14, 0.82);
+  const countP = Easing.easeOutCubic(clamp((lt - 0.55) / 1.15, 0, 1));
+  const kpiVal = (20.5 * countP).toFixed(1).replace(".", ",");
+  const underlineP = Easing.easeOutCubic(clamp((lt - 0.45) / 0.5, 0, 1));
+
+  if (!isPortrait) {
+    // 16:9 Two-Column Newsroom Spread
+    const leftX = safe.left;
+    const leftW = 1020;
+
+    st.drawChip("TIN NÓNG · 01", leftX, 138, {
+      size: 18,
+      bg: C.red,
+      border: C.red,
+      color: C.white,
+      family: MONO,
+      radius: 4,
+      padX: 14,
+      padY: 7,
+      alpha: enter,
+    });
+
+    st.drawText("KINH TẾ SỐ VIỆT NAM", leftX, 248 + lerp(16, 0, enter), {
+      size: 66,
+      weight: 900,
+      family: SERIF,
+      color: C.navy,
+      baseline: "middle",
+      maxWidth: leftW,
+      alpha: enter,
+    });
+
+    st.drawText("TĂNG TỐC DẪN ĐẦU KHU VỰC", leftX, 336 + lerp(16, 0, enter), {
+      size: 60,
+      weight: 900,
+      family: SERIF,
+      color: C.red,
+      baseline: "middle",
+      maxWidth: leftW,
+      alpha: enter,
+    });
+
+    // Animated crimson broadcast rule under headline
+    ctx.save();
+    ctx.fillStyle = C.red;
+    ctx.fillRect(leftX, 392, 420 * underlineP, 6);
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(leftX + 420 * underlineP, 394, 240 * underlineP, 2);
+    ctx.restore();
+
+    st.drawParagraph(
+      "Thương mại điện tử, thanh toán số và hạ tầng AI tạo cú hích mạnh cho tăng trưởng toàn ngành trong năm nay.",
+      leftX,
+      458,
+      leftW - 24,
+      46,
+      {
+        size: 30,
+        weight: 500,
+        family: SANS,
+        color: C.slate,
+        alpha: Easing.easeOutCubic(clamp((lt - 0.35) / 0.45, 0, 1)),
+      }
+    );
+
+    // Compact editorial metadata strip at bottom-left
+    const metaY = 678;
+    drawEditorialCard(ctx, leftX, metaY, leftW - 30, 146, {
+      bg: C.paperAlt,
+      border: C.rule,
+      topBar: C.navy,
+      topBarH: 4,
+      shadow: false,
+    });
+    st.drawText("TRỌNG TÂM BẢN TIN", leftX + 28, metaY + 42, {
+      size: 16,
+      weight: 800,
+      family: MONO,
+      color: C.red,
+      baseline: "middle",
+    });
+    st.drawText("3 trụ cột tăng trưởng · Mốc 39 tỷ USD · Bài toán nhân lực AI", leftX + 28, metaY + 94, {
+      size: 25,
+      weight: 700,
+      family: SANS,
+      color: C.navy,
+      baseline: "middle",
+      maxWidth: leftW - 90,
+    });
+
+    // Right KPI Showcase Card
+    const cardX = 1170;
+    const cardY = 136;
+    const cardW = safe.right - cardX;
+    const cardH = 688;
+    ctx.save();
+    ctx.translate(cardX + cardW * 0.5, cardY + cardH * 0.5);
+    const s = lerp(0.92, 1, clamp(cardPop, 0, 1.03));
+    ctx.scale(s, s);
+    ctx.translate(-(cardX + cardW * 0.5), -(cardY + cardH * 0.5));
+    drawEditorialCard(ctx, cardX, cardY, cardW, cardH, {
+      bg: C.card,
+      border: C.navy,
+      topBar: C.navy,
+      topBarH: 56,
+      radius: 10,
+    });
+    st.drawText("CHỈ SỐ NỔI BẬT", cardX + 28, cardY + 28, {
+      size: 18,
+      weight: 800,
+      family: MONO,
+      color: C.white,
+      baseline: "middle",
+    });
+
+    st.drawText(`+${kpiVal}%`, cardX + cardW * 0.5, cardY + 196, {
+      size: 112,
+      weight: 900,
+      family: SANS,
+      color: C.red,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 56,
+    });
+
+    st.drawText("TỐC ĐỘ TĂNG TRƯỞNG / NĂM", cardX + cardW * 0.5, cardY + 292, {
+      size: 20,
+      weight: 800,
+      family: MONO,
+      color: C.navy,
+      align: "center",
+      baseline: "middle",
+      maxWidth: cardW - 56,
+    });
+
+    // Mini animated sparkline bars inside card
+    const barBaseY = cardY + 518;
+    const barVals = [0.38, 0.52, 0.68, 0.84, 1.0];
+    const barGap = 24;
+    const innerW = cardW - 96;
+    const bw = (innerW - barGap * 4) / 5;
+    for (let i = 0; i < barVals.length; i++) {
+      const bp = Easing.easeOutCubic(clamp((lt - 0.6 - i * 0.12) / 0.5, 0, 1));
+      const bh = 152 * barVals[i] * bp;
+      const bx = cardX + 48 + i * (bw + barGap);
+      ctx.fillStyle = i === 4 ? C.red : withAlpha(C.navyMid, 0.25 + i * 0.18);
+      ctx.beginPath();
+      ctx.roundRect(bx, barBaseY - bh, bw, Math.max(4, bh), [5, 5, 0, 0]);
+      ctx.fill();
+    }
+    ctx.fillStyle = C.rule;
+    ctx.fillRect(cardX + 40, barBaseY, cardW - 80, 2);
+
+    st.drawChip("DẪN ĐẦU ĐÔNG NAM Á", cardX + cardW * 0.5, cardY + 572, {
+      align: "center",
+      size: 19,
+      bg: C.navySoft,
+      border: withAlpha(C.navy, 0.22),
+      color: C.navy,
+      family: MONO,
+      dotColor: C.red,
+    });
+    ctx.restore();
+  } else {
+    // 9:16 Vertical Editorial Broadcast Layout
+    const x = safe.left;
+    st.drawChip("TIN NÓNG · 01", x, 174, {
+      size: 20,
+      bg: C.red,
+      border: C.red,
+      color: C.white,
+      family: MONO,
+      radius: 4,
+      padX: 16,
+      padY: 8,
+      alpha: enter,
+    });
+
+    st.drawText("KINH TẾ SỐ VIỆT NAM", x, 286 + lerp(16, 0, enter), {
+      size: 62,
+      weight: 900,
+      family: SERIF,
+      color: C.navy,
+      baseline: "middle",
+      maxWidth: safe.w,
+      alpha: enter,
+    });
+
+    st.drawText("TĂNG TỐC DẪN ĐẦU", x, 368 + lerp(16, 0, enter), {
+      size: 60,
+      weight: 900,
+      family: SERIF,
+      color: C.red,
+      baseline: "middle",
+      maxWidth: safe.w,
+      alpha: enter,
+    });
+
+    ctx.save();
+    ctx.fillStyle = C.red;
+    ctx.fillRect(x, 424, 380 * underlineP, 6);
+    ctx.fillStyle = C.navy;
+    ctx.fillRect(x + 380 * underlineP, 426, 220 * underlineP, 2);
+    ctx.restore();
+
+    st.drawParagraph(
+      "Thương mại điện tử, thanh toán không tiền mặt và hạ tầng AI tạo cú hích mạnh cho tăng trưởng toàn ngành.",
+      x,
+      490,
+      safe.w,
+      46,
+      {
+        size: 30,
+        weight: 500,
+        family: SANS,
+        color: C.slate,
+        alpha: Easing.easeOutCubic(clamp((lt - 0.35) / 0.45, 0, 1)),
+      }
+    );
+
+    const cardY = 696;
+    const cardH = 770;
+    drawEditorialCard(ctx, x, cardY, safe.w, cardH, {
+      bg: C.card,
+      border: C.navy,
+      topBar: C.navy,
+      topBarH: 60,
+      radius: 10,
+    });
+    st.drawText("CHỈ SỐ NỔI BẬT", x + 30, cardY + 30, {
+      size: 20,
+      weight: 800,
+      family: MONO,
+      color: C.white,
+      baseline: "middle",
+    });
+    st.drawText(`+${kpiVal}%`, x + safe.w * 0.5, cardY + 216, {
+      size: 132,
+      weight: 900,
+      family: SANS,
+      color: C.red,
+      align: "center",
+      baseline: "middle",
+      maxWidth: safe.w - 60,
+    });
+    st.drawText("TỐC ĐỘ TĂNG TRƯỞNG / NĂM", x + safe.w * 0.5, cardY + 324, {
+      size: 23,
+      weight: 800,
+      family: MONO,
+      color: C.navy,
+      align: "center",
+      baseline: "middle",
+      maxWidth: safe.w - 60,
+    });
+
+    const barBaseY = cardY + 592;
+    const barVals = [0.38, 0.52, 0.68, 0.84, 1.0];
+    const barGap = 32;
+    const innerW = safe.w - 120;
+    const bw = (innerW - barGap * 4) / 5;
+    for (let i = 0; i < barVals.length; i++) {
+      const bp = Easing.easeOutCubic(clamp((lt - 0.6 - i * 0.12) / 0.5, 0, 1));
+      const bh = 185 * barVals[i] * bp;
+      const bx = x + 60 + i * (bw + barGap);
+      ctx.fillStyle = i === 4 ? C.red : withAlpha(C.navyMid, 0.25 + i * 0.18);
+      ctx.beginPath();
+      ctx.roundRect(bx, barBaseY - bh, bw, Math.max(4, bh), [6, 6, 0, 0]);
+      ctx.fill();
+    }
+    ctx.fillStyle = C.rule;
+    ctx.fillRect(x + 48, barBaseY, safe.w - 96, 2);
+
+    st.drawChip("DẪN ĐẦU ĐÔNG NAM Á · 2025", x + safe.w * 0.5, cardY + 654, {
+      align: "center",
+      size: 21,
+      bg: C.navySoft,
+      border: withAlpha(C.navy, 0.22),
+      color: C.navy,
+      family: MONO,
+      dotColor: C.red,
+    });
+  }
+}
+
+// ---------- ACT 2: 3 Growth Drivers ----------
+
+function drawAct2Drivers(st, lt) {
+  const { ctx, safe, isPortrait } = st;
+  drawSectionHeader(st, lt, "02 · BA ĐỘNG LỰC DẪN DẮT", "TRỤ CỘT TĂNG TRƯỞNG CHỦ LỰC");
+
+  if (!isPortrait) {
+    const gap = 36;
+    const cardW = (safe.w - gap * 2) / 3;
+    const cardY = 246;
+    const cardH = 610;
+
+    DRIVERS.forEach((d, idx) => {
+      const p = Easing.easeOutCubic(clamp((lt - 0.32 - idx * 0.45) / 0.48, 0, 1));
+      const x = safe.left + idx * (cardW + gap);
+      const dy = lerp(36, 0, p);
+
+      ctx.save();
+      ctx.globalAlpha = p;
+      drawEditorialCard(ctx, x, cardY + dy, cardW, cardH, {
+        bg: C.card,
+        border: C.rule,
+        topBar: idx === 2 ? C.red : C.navy,
+        topBarH: 7,
+      });
+
+      drawDriverIcon(ctx, d.kind, x + cardW - 68, cardY + dy + 72, 38);
+
+      st.drawChip(`MỤC ${d.num}`, x + 32, cardY + dy + 46, {
+        size: 17,
+        bg: idx === 2 ? C.red : C.navy,
+        border: null,
+        color: C.white,
+        family: MONO,
+        radius: 4,
+        padX: 12,
+        padY: 6,
+        alpha: p,
+      });
+
+      st.drawText(d.metric, x + 32, cardY + dy + 210, {
+        size: 64,
+        weight: 900,
+        family: SANS,
+        color: idx === 2 ? C.red : C.navy,
+        baseline: "middle",
+        maxWidth: cardW - 64,
+        alpha: p,
+      });
+
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(x + 32, cardY + dy + 272, cardW - 64, 1.5);
+
+      st.drawText(d.title, x + 32, cardY + dy + 326, {
+        size: 31,
+        weight: 800,
+        family: SERIF,
+        color: C.navy,
+        baseline: "middle",
+        maxWidth: cardW - 64,
+        alpha: p,
+      });
+
+      st.drawParagraph(d.desc, x + 32, cardY + dy + 392, cardW - 64, 38, {
+        size: 24,
+        weight: 500,
+        family: SANS,
+        color: C.slate,
+        alpha: p,
+      });
+      ctx.restore();
+    });
+  } else {
+    const gap = 36;
+    const cardH = 342;
+    const startY = 340;
+
+    DRIVERS.forEach((d, idx) => {
+      const p = Easing.easeOutCubic(clamp((lt - 0.32 - idx * 0.45) / 0.48, 0, 1));
+      const y = startY + idx * (cardH + gap) + lerp(28, 0, p);
+      const x = safe.left;
+
+      ctx.save();
+      ctx.globalAlpha = p;
+      drawEditorialCard(ctx, x, y, safe.w, cardH, {
+        bg: C.card,
+        border: C.rule,
+        topBar: idx === 2 ? C.red : C.navy,
+        topBarH: 7,
+      });
+
+      // Left column: pill + big metric
+      const leftColW = 320;
+      ctx.fillStyle = C.paperAlt;
+      ctx.fillRect(x + 2, y + 7, leftColW, cardH - 9);
+      ctx.fillStyle = C.rule;
+      ctx.fillRect(x + leftColW, y + 7, 1.5, cardH - 9);
+
+      st.drawChip(`MỤC ${d.num}`, x + 30, y + 36, {
+        size: 18,
+        bg: idx === 2 ? C.red : C.navy,
+        border: null,
+        color: C.white,
+        family: MONO,
+        radius: 4,
+        padX: 12,
+        padY: 6,
+        alpha: p,
+      });
+
+      drawDriverIcon(ctx, d.kind, x + leftColW - 56, y + 60, 32);
+
+      st.drawText(d.metric, x + 30, y + 206, {
+        size: 56,
+        weight: 900,
+        family: SANS,
+        color: idx === 2 ? C.red : C.navy,
+        baseline: "middle",
+        maxWidth: leftColW - 56,
+        alpha: p,
+      });
+
+      // Right column: title + description
+      const rx = x + leftColW + 34;
+      const rw = safe.w - leftColW - 64;
+      st.drawText(d.title, rx, y + 108, {
+        size: 36,
+        weight: 800,
+        family: SERIF,
+        color: C.navy,
+        baseline: "middle",
+        maxWidth: rw,
+        alpha: p,
+      });
+
+      st.drawParagraph(d.desc, rx, y + 178, rw, 42, {
+        size: 26,
+        weight: 500,
+        family: SANS,
+        color: C.slate,
+        alpha: p,
+      });
+      ctx.restore();
+    });
+  }
+}
+
+// ---------- ACT 3: Animated Market Size Bar Chart ----------
+
+function drawAct3Chart(st, lt) {
+  const { ctx, safe, isPortrait } = st;
+  drawSectionHeader(st, lt, "03 · DỮ LIỆU THỊ TRƯỜNG", "QUY MÔ KINH TẾ SỐ (2021–2025)");
+
+  const cardX = safe.left;
+  const cardY = isPortrait ? 332 : 240;
+  const cardW = safe.w;
+  const cardH = isPortrait ? 1150 : 624;
+
+  drawEditorialCard(ctx, cardX, cardY, cardW, cardH, {
+    bg: C.card,
+    border: C.navy,
+    topBar: C.navy,
+    topBarH: 6,
+  });
+
+  // Top legend inside chart card
+  const legY = cardY + (isPortrait ? 52 : 42);
+  st.drawText("Đơn vị: Tỷ USD (*Dự báo)", cardX + 34, legY, {
+    size: isPortrait ? 21 : 19,
+    weight: 600,
+    family: MONO,
+    color: C.slate,
+    baseline: "middle",
+  });
+
+  const badgeP = Easing.easeOutCubic(clamp((lt - 1.35) / 0.45, 0, 1));
+  st.drawChip("2025 DỰ BÁO: 39 TỶ USD (+86%)", cardX + cardW - 32, legY - (isPortrait ? 18 : 16), {
+    align: "right",
+    size: isPortrait ? 19 : 18,
+    bg: C.red,
+    border: null,
+    color: C.white,
+    family: MONO,
+    radius: 5,
+    alpha: badgeP,
+  });
+
+  // Plot area bounds
+  const padL = isPortrait ? 92 : 112;
+  const padR = isPortrait ? 44 : 68;
+  const padT = isPortrait ? 156 : 126;
+  const padB = isPortrait ? 120 : 88;
+  const plotX = cardX + padL;
+  const plotY = cardY + padT;
+  const plotW = cardW - padL - padR;
+  const plotH = cardH - padT - padB;
+  const maxVal = 45;
+
+  // Horizontal dashed gridlines
+  const ticks = [0, 10, 20, 30, 40];
+  ctx.save();
+  for (const tv of ticks) {
+    const gy = plotY + plotH - (tv / maxVal) * plotH;
+    ctx.strokeStyle = tv === 0 ? C.navy : "rgba(15, 35, 66, 0.14)";
+    ctx.lineWidth = tv === 0 ? 2.5 : 1.2;
+    ctx.setLineDash(tv === 0 ? [] : [6, 6]);
+    ctx.beginPath();
+    ctx.moveTo(plotX, gy);
+    ctx.lineTo(plotX + plotW, gy);
+    ctx.stroke();
+
+    st.drawText(String(tv), plotX - 18, gy, {
+      size: isPortrait ? 20 : 18,
+      weight: 700,
+      family: MONO,
+      color: C.slate,
+      align: "right",
+      baseline: "middle",
+    });
+  }
+  ctx.restore();
+
+  // Animated vertical bars
+  const slotW = plotW / CHART_DATA.length;
+  const barW = Math.min(isPortrait ? 104 : 152, slotW * 0.56);
+  const peakPts = [];
+
+  CHART_DATA.forEach((d, idx) => {
+    const bp = Easing.easeOutCubic(clamp((lt - 0.25 - idx * 0.22) / 0.65, 0, 1));
+    const h = (d.val / maxVal) * plotH * bp;
+    const cx = plotX + slotW * (idx + 0.5);
+    const bx = cx - barW * 0.5;
+    const by = plotY + plotH - h;
+    peakPts.push({ x: cx, y: by });
+
+    ctx.save();
+    const grad = ctx.createLinearGradient(0, by, 0, plotY + plotH);
+    if (d.highlight) {
+      grad.addColorStop(0, C.red);
+      grad.addColorStop(1, C.redDark);
+    } else {
+      grad.addColorStop(0, C.navyMid);
+      grad.addColorStop(1, C.navy);
+    }
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.roundRect(bx, by, barW, Math.max(2, h), [6, 6, 0, 0]);
+    ctx.fill();
+    ctx.restore();
+
+    if (bp > 0.35) {
+      st.drawText(`${Math.round(d.val * bp)}`, cx, by - (isPortrait ? 24 : 20), {
+        size: d.highlight ? (isPortrait ? 34 : 32) : isPortrait ? 28 : 26,
+        weight: 900,
+        family: SANS,
+        color: d.highlight ? C.red : C.navy,
+        align: "center",
+        baseline: "middle",
+        alpha: clamp((bp - 0.35) / 0.4, 0, 1),
+      });
+    }
+
+    st.drawText(d.year, cx, plotY + plotH + (isPortrait ? 44 : 36), {
+      size: isPortrait ? 24 : 22,
+      weight: d.highlight ? 900 : 700,
+      family: MONO,
+      color: d.highlight ? C.red : C.navy,
+      align: "center",
+      baseline: "middle",
+    });
+  });
+
+  // Animated editorial trend line across peaks
+  const lineP = Easing.easeOutCubic(clamp((lt - 1.1) / 0.85, 0, 1));
+  if (lineP > 0.02) {
+    ctx.save();
+    ctx.strokeStyle = C.red;
+    ctx.lineWidth = 3.5;
+    ctx.setLineDash([10, 7]);
+    ctx.beginPath();
+    const totalSegs = peakPts.length - 1;
+    const drawSegs = totalSegs * lineP;
+    ctx.moveTo(peakPts[0].x, peakPts[0].y - 54);
+    for (let i = 0; i < totalSegs; i++) {
+      const segK = clamp(drawSegs - i, 0, 1);
+      if (segK <= 0) break;
+      const nx = lerp(peakPts[i].x, peakPts[i + 1].x, segK);
+      const ny = lerp(peakPts[i].y - 54, peakPts[i + 1].y - 54, segK);
+      ctx.lineTo(nx, ny);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+    for (let i = 0; i < peakPts.length; i++) {
+      if (drawSegs < i - 0.05) break;
+      ctx.fillStyle = C.white;
+      ctx.beginPath();
+      ctx.arc(peakPts[i].x, peakPts[i].y - 54, 7, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = i === peakPts.length - 1 ? C.red : C.navy;
+      ctx.lineWidth = 3;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+}
+
+// ---------- ACT 4: Opportunities vs Challenges Split ----------
+
+function drawBalancePanel(st, x, y, w, h, { header, items, accent, softBg, p, isPortrait }) {
+  const { ctx } = st;
+  const headerH = isPortrait ? 66 : 62;
+  ctx.save();
+  ctx.globalAlpha = p;
+  drawEditorialCard(ctx, x, y, w, h, {
+    bg: C.card,
+    border: accent,
+    topBar: accent,
+    topBarH: headerH,
+    radius: 10,
+  });
+
+  st.drawText(header, x + 30, y + headerH * 0.5, {
+    size: isPortrait ? 25 : 23,
+    weight: 900,
+    family: MONO,
+    color: C.white,
+    baseline: "middle",
+    maxWidth: w - 60,
+    alpha: p,
+  });
+
+  const bodyTop = y + headerH + 26;
+  const rowGap = 24;
+  const rowH = (h - headerH - 52 - rowGap) / 2;
+
+  items.forEach((item, idx) => {
+    const ry = bodyTop + idx * (rowH + rowGap);
+    const statW = isPortrait ? 200 : 196;
+
+    ctx.fillStyle = softBg;
+    ctx.beginPath();
+    ctx.roundRect(x + 24, ry, w - 48, rowH, 8);
+    ctx.fill();
+
+    ctx.fillStyle = accent;
+    ctx.fillRect(x + 24, ry + 14, 5, rowH - 28);
+
+    st.drawText(item.stat, x + 46 + (statW - 22) * 0.5, ry + rowH * 0.5, {
+      size: isPortrait ? 52 : 48,
+      weight: 900,
+      family: SANS,
+      color: accent,
+      align: "center",
+      baseline: "middle",
+      maxWidth: statW - 24,
+      alpha: p,
+    });
+
+    const tx = x + 32 + statW + 18;
+    const tw = w - statW - 92;
+    st.drawText(item.title, tx, ry + rowH * 0.32, {
+      size: isPortrait ? 30 : 28,
+      weight: 800,
+      family: SERIF,
+      color: C.navy,
+      baseline: "middle",
+      maxWidth: tw,
+      alpha: p,
+    });
+
+    st.drawParagraph(item.desc, tx, ry + rowH * 0.62, tw, isPortrait ? 34 : 32, {
+      size: isPortrait ? 23 : 21,
+      weight: 500,
+      family: SANS,
+      color: C.slate,
+      alpha: p,
+    });
+  });
+  ctx.restore();
+}
+
+function drawAct4Balance(st, lt) {
+  const { safe, isPortrait } = st;
+  drawSectionHeader(st, lt, "04 · HAI MẶT CẠNH TRANH", "CƠ HỘI RÕ RỆT · ÁP LỰC TỨC THÌ");
+
+  const pLeft = Easing.easeOutCubic(clamp((lt - 0.25) / 0.5, 0, 1));
+  const pRight = Easing.easeOutCubic(clamp((lt - 0.72) / 0.5, 0, 1));
+
+  if (!isPortrait) {
+    const gap = 40;
+    const panelW = (safe.w - gap) * 0.5;
+    const panelY = 246;
+    const panelH = 612;
+
+    drawBalancePanel(st, safe.left, panelY + lerp(24, 0, pLeft), panelW, panelH, {
+      header: "CƠ HỘI MỞ RỘNG",
+      items: PROS,
+      accent: C.navy,
+      softBg: C.navySoft,
+      p: pLeft,
+      isPortrait,
+    });
+
+    drawBalancePanel(st, safe.left + panelW + gap, panelY + lerp(24, 0, pRight), panelW, panelH, {
+      header: "THÁCH THỨC TRƯỚC MẮT",
+      items: CONS,
+      accent: C.red,
+      softBg: C.redSoft,
+      p: pRight,
+      isPortrait,
+    });
+  } else {
+    const gap = 42;
+    const panelH = 540;
+    const topY = 336;
+
+    drawBalancePanel(st, safe.left, topY + lerp(24, 0, pLeft), safe.w, panelH, {
+      header: "CƠ HỘI MỞ RỘNG",
+      items: PROS,
+      accent: C.navy,
+      softBg: C.navySoft,
+      p: pLeft,
+      isPortrait,
+    });
+
+    drawBalancePanel(st, safe.left, topY + panelH + gap + lerp(24, 0, pRight), safe.w, panelH, {
+      header: "THÁCH THỨC TRƯỚC MẮT",
+      items: CONS,
+      accent: C.red,
+      softBg: C.redSoft,
+      p: pRight,
+      isPortrait,
+    });
+  }
+}
+
+// ---------- ACT 5: Editorial Takeaway & Sign-off ----------
+
+function drawAct5Takeaway(st, lt) {
+  const { ctx, safe, W, isPortrait } = st;
+  const enter = Easing.easeOutCubic(clamp(lt / 0.45, 0, 1));
+  const boxPop = spring(clamp((lt - 0.15) * 1.4, 0, 5), 14, 0.84);
+
+  const heroX = safe.left;
+  const heroY = isPortrait ? 204 : 150;
+  const heroW = safe.w;
+  const heroH = isPortrait ? 650 : 418;
+
+  ctx.save();
+  ctx.translate(W * 0.5, heroY + heroH * 0.5);
+  const sc = lerp(0.93, 1, clamp(boxPop, 0, 1.03));
+  ctx.scale(sc, sc);
+  ctx.translate(-W * 0.5, -(heroY + heroH * 0.5));
+
+  // Deep Navy broadcast conclusion card with crimson vertical spine
+  drawEditorialCard(ctx, heroX, heroY, heroW, heroH, {
+    bg: C.navy,
+    border: C.navyMid,
+    topBar: null,
+    radius: 10,
+  });
+  ctx.fillStyle = C.red;
+  ctx.fillRect(heroX, heroY, isPortrait ? 16 : 18, heroH);
+
+  st.drawChip("ĐIỂM CHỐT BẢN TIN", heroX + 52, heroY + (isPortrait ? 52 : 44), {
+    size: isPortrait ? 21 : 19,
+    bg: C.red,
+    border: null,
+    color: C.white,
+    family: MONO,
+    radius: 4,
+    alpha: enter,
+  });
+
+  if (!isPortrait) {
+    st.drawText("CHUẨN HÓA DỮ LIỆU & ỨNG DỤNG AI SỚM", heroX + 52, heroY + 178, {
+      size: 58,
+      weight: 900,
+      family: SERIF,
+      color: C.white,
+      baseline: "middle",
+      maxWidth: heroW - 104,
+      alpha: enter,
+    });
+    st.drawText("SẼ QUYẾT ĐỊNH THỊ PHẦN TRONG 24 THÁNG TỚI.", heroX + 52, heroY + 266, {
+      size: 50,
+      weight: 900,
+      family: SERIF,
+      color: "#FFD1D6",
+      baseline: "middle",
+      maxWidth: heroW - 104,
+      alpha: enter,
+    });
+    ctx.fillStyle = C.red;
+    ctx.fillRect(heroX + 52, heroY + 324, 340 * enter, 4);
+    st.drawText("BẢN TIN NHANH · CẬP NHẬT HÀNG NGÀY", heroX + 52, heroY + 368, {
+      size: 18,
+      weight: 700,
+      family: MONO,
+      color: C.navySoft,
+      baseline: "middle",
+      alpha: enter,
+    });
+  } else {
+    st.drawText("CHUẨN HÓA DỮ LIỆU", heroX + 48, heroY + 196, {
+      size: 56,
+      weight: 900,
+      family: SERIF,
+      color: C.white,
+      baseline: "middle",
+      maxWidth: heroW - 88,
+      alpha: enter,
+    });
+    st.drawText("& ỨNG DỤNG AI SỚM", heroX + 48, heroY + 280, {
+      size: 56,
+      weight: 900,
+      family: SERIF,
+      color: C.white,
+      baseline: "middle",
+      maxWidth: heroW - 88,
+      alpha: enter,
+    });
+    st.drawText("QUYẾT ĐỊNH THỊ PHẦN", heroX + 48, heroY + 382, {
+      size: 50,
+      weight: 900,
+      family: SERIF,
+      color: "#FFD1D6",
+      baseline: "middle",
+      maxWidth: heroW - 88,
+      alpha: enter,
+    });
+    st.drawText("TRONG 24 THÁNG TỚI.", heroX + 48, heroY + 458, {
+      size: 50,
+      weight: 900,
+      family: SERIF,
+      color: "#FFD1D6",
+      baseline: "middle",
+      maxWidth: heroW - 88,
+      alpha: enter,
+    });
+    ctx.fillStyle = C.red;
+    ctx.fillRect(heroX + 48, heroY + 526, 300 * enter, 5);
+    st.drawText("BẢN TIN NHANH · CẬP NHẬT HÀNG NGÀY", heroX + 48, heroY + 584, {
+      size: 20,
+      weight: 700,
+      family: MONO,
+      color: C.navySoft,
+      baseline: "middle",
+      alpha: enter,
+    });
+  }
+  ctx.restore();
+
+  // 3 Concise Action Cards below hero verdict
+  if (!isPortrait) {
+    const gap = 34;
+    const cw = (safe.w - gap * 2) / 3;
+    const cy = 614;
+    const ch = 224;
+    ACTIONS.forEach((a, idx) => {
+      const ap = Easing.easeOutCubic(clamp((lt - 0.65 - idx * 0.25) / 0.45, 0, 1));
+      const ax = safe.left + idx * (cw + gap);
+      const dy = lerp(24, 0, ap);
+      ctx.save();
+      ctx.globalAlpha = ap;
+      drawEditorialCard(ctx, ax, cy + dy, cw, ch, {
+        bg: C.card,
+        border: C.rule,
+        topBar: idx === 0 ? C.red : C.navy,
+        topBarH: 5,
+      });
+      st.drawText(`HÀNH ĐỘNG ${a.num}`, ax + 28, cy + dy + 46, {
+        size: 17,
+        weight: 800,
+        family: MONO,
+        color: C.red,
+        baseline: "middle",
+        alpha: ap,
+      });
+      st.drawText(a.label, ax + 28, cy + dy + 108, {
+        size: 32,
+        weight: 800,
+        family: SERIF,
+        color: C.navy,
+        baseline: "middle",
+        maxWidth: cw - 56,
+        alpha: ap,
+      });
+      st.drawText(a.note, ax + 28, cy + dy + 166, {
+        size: 23,
+        weight: 500,
+        family: SANS,
+        color: C.slate,
+        baseline: "middle",
+        maxWidth: cw - 56,
+        alpha: ap,
+      });
+      ctx.restore();
+    });
+  } else {
+    const gap = 30;
+    const ch = 172;
+    const startY = 918;
+    ACTIONS.forEach((a, idx) => {
+      const ap = Easing.easeOutCubic(clamp((lt - 0.65 - idx * 0.25) / 0.45, 0, 1));
+      const ay = startY + idx * (ch + gap) + lerp(24, 0, ap);
+      ctx.save();
+      ctx.globalAlpha = ap;
+      drawEditorialCard(ctx, safe.left, ay, safe.w, ch, {
+        bg: C.card,
+        border: C.rule,
+        topBar: idx === 0 ? C.red : C.navy,
+        topBarH: 5,
+      });
+      st.drawChip(a.num, safe.left + 28, ay + 58, {
+        size: 22,
+        bg: idx === 0 ? C.red : C.navy,
+        border: null,
+        color: C.white,
+        family: MONO,
+        radius: 5,
+        padX: 16,
+        padY: 10,
+        alpha: ap,
+      });
+      st.drawText(a.label, safe.left + 136, ay + 64, {
+        size: 34,
+        weight: 800,
+        family: SERIF,
+        color: C.navy,
+        baseline: "middle",
+        maxWidth: safe.w - 170,
+        alpha: ap,
+      });
+      st.drawText(a.note, safe.left + 136, ay + 120, {
+        size: 25,
+        weight: 500,
+        family: SANS,
+        color: C.slate,
+        baseline: "middle",
+        maxWidth: safe.w - 170,
+        alpha: ap,
+      });
+      ctx.restore();
+    });
+  }
+}
+
+// ---------- Main Deterministic Render Loop ----------
+
+stage.start((t, st) => {
+  const { index, localT } = resolveScene(t, SCENES);
+
+  // Full-bleed archival newsprint backdrop
+  drawPaperBackdrop(st, t);
+
+  // Crisp subtle camera motion inside safe bounds
+  const camZoom = 1 + Math.sin(t * 0.72) * 0.006;
+  const camX = Math.sin(t * 0.48) * 3;
+  const camY = Math.cos(t * 0.42) * 2.5;
+
+  st.useCamera({ zoom: camZoom, x: camX, y: camY, shake: 0, t, seed: 505 }, () => {
+    if (index === 0) drawAct1Lead(st, localT, t);
+    else if (index === 1) drawAct2Drivers(st, localT);
+    else if (index === 2) drawAct3Chart(st, localT);
+    else if (index === 3) drawAct4Balance(st, localT);
+    else drawAct5Takeaway(st, localT);
+  });
+
+  // Locked editorial newsroom masthead
+  drawBroadcastMasthead(st, t, index);
+
+  // Clean paper-sweep / shutter cuts between news beats
+  drawCutTransition(st, t, CUTS, "shutter", {
+    window: 0.14,
+    color: C.navy,
+    secondary: C.red,
+  });
+
+  // Crisp editorial newsprint captions (zero overlap with content)
+  drawStyledCaptions(st, t, CAPTIONS, "vox_paper", {
+    bg: C.card,
+    color: C.navy,
+    accent: C.red,
+    highlight: C.red,
+    y: st.isPortrait ? st.H - 224 : st.H - 96,
+  });
+
+  // Bottom broadcast chapter progress rail
+  st.drawChapterRail(t, st.meta.chapters, {
+    accent: C.red,
+    track: "rgba(15, 35, 66, 0.14)",
+    textColor: "rgba(15, 35, 66, 0.56)",
+    activeTextColor: C.navy,
+  });
+});
+</script>
+</body>
+</html>

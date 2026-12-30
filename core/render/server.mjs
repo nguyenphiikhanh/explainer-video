@@ -76,6 +76,24 @@ export function startStaticServer({ rootDir = REPO_ROOT, extraMount = null, port
       }
 
       if (!fs.existsSync(targetPath) || !fs.statSync(targetPath).isFile()) {
+        // Fallback: serve vendored Three.js from docs/vendor when node_modules/three is omitted
+        if (pathname === "/node_modules/three/build/three.module.js") {
+          const vendoredThree = path.join(REPO_ROOT, "docs/vendor/three.module.js");
+          if (fs.existsSync(vendoredThree)) {
+            res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+            fs.createReadStream(vendoredThree).pipe(res);
+            return;
+          }
+        }
+        if (pathname.startsWith("/node_modules/three/examples/jsm/")) {
+          const relJsm = pathname.slice("/node_modules/three/examples/jsm/".length);
+          const vendoredJsm = path.resolve(REPO_ROOT, "docs/vendor/jsm", relJsm);
+          if (vendoredJsm.startsWith(path.resolve(REPO_ROOT, "docs/vendor/jsm")) && fs.existsSync(vendoredJsm)) {
+            res.writeHead(200, { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" });
+            fs.createReadStream(vendoredJsm).pipe(res);
+            return;
+          }
+        }
         if (pathname === "/favicon.ico") {
           const fallbackIcon = path.join(REPO_ROOT, "docs/logo.svg");
           if (fs.existsSync(fallbackIcon)) {

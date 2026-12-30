@@ -1,18 +1,104 @@
 # Explainer Video
 
-Công cụ dựng video châm biếm & giải thích tiếng Việt **1080p MP4 (`16:9` & `9:16`)** bằng mã nguồn thuần (`HTML5 Canvas`) — **0% Python**, không tốn phí API video/TTS, chạy hoàn toàn cục bộ trên máy.
+Công cụ dựng video kể chuyện, châm biếm, tin tức & tài liệu 2D/3D **1080p MP4 (`16:9` & `9:16`, 30/60 fps)** bằng mã nguồn thuần (`HTML5 Canvas` + `Three.js`) — **0% Python**, không tốn phí API video/TTS, chạy hoàn toàn cục bộ trên máy.
+
+> **Trang tài liệu tương tác (React Docs):** Bản build tĩnh nằm sẵn tại [`docs/index.html`](docs/index.html) (mã nguồn React + Vite tại [`docs-app/`](docs-app/)) — xem live 9 style `9:16 ↔ 16:9`, lọc 33 giọng đọc và copy lệnh nhanh (`npm run serve` rồi mở `http://127.0.0.1:4173/docs/`).
 
 ---
 
 ## Mục lục
 
-1. [Tổng quan kiến trúc](#tổng-quan-kiến-trúc)
-2. [Cài đặt](#cài-đặt)
-3. [Cách sử dụng CLI](#cách-sử-dụng-cli)
-4. [Hướng dẫn lên kịch bản & âm thanh](#hướng-dẫn-lên-kịch-bản--âm-thanh)
-5. [Hướng dẫn tạo Style mới & tùy biến](#hướng-dẫn-tạo-style-mới--tùy-biến)
-6. [Sử dụng với Google Antigravity, Claude Code & OpenAI Codex](#sử-dụng-với-google-antigravity-claude-code--openai-codex)
-7. [Giấy phép](#giấy-phép)
+1. [Thư viện 9 Style Demo dựng sẵn](#thư-viện-9-style-demo-dựng-sẵn)
+2. [Tổng quan kiến trúc](#tổng-quan-kiến-trúc)
+3. [Cài đặt](#cài-đặt)
+4. [Cách sử dụng CLI](#cách-sử-dụng-cli)
+5. [Hướng dẫn lên kịch bản & âm thanh](#hướng-dẫn-lên-kịch-bản--âm-thanh)
+6. [Hướng dẫn tạo Style mới & tùy biến](#hướng-dẫn-tạo-style-mới--tùy-biến)
+7. [Sử dụng với Google Antigravity, Claude Code & OpenAI Codex](#sử-dụng-với-google-antigravity-claude-code--openai-codex)
+8. [Giấy phép](#giấy-phép)
+
+---
+
+## Thư viện 9 Style Demo dựng sẵn
+
+Toàn bộ 9 style đều hỗ trợ **cả hai tỷ lệ `9:16` và `16:9`**, render xác định theo thời gian và chạy thử trực tiếp bằng `node core/build-film.mjs <style-id> --out out/demo.mp4`.
+
+### 1. Bộ 5 Style Tiếng Việt (Kể chuyện, Cà khịa 2D/3D, Châm biếm & Bản tin)
+
+<table>
+  <tr>
+    <td align="center" width="33%" valign="top">
+      <a href="styles/vn-cakhia-3d/demo/index.html"><img src="docs/cards/vn-cakhia-3d-anim.webp" alt="vn-cakhia-3d" width="220" /></a><br />
+      <b><code>vn-cakhia-3d</code></b><br />
+      <sub>3D Toy-Diorama Cà khịa · Three.js · <code>9:16</code> / <code>16:9</code></sub><br />
+      <sub><a href="styles/vn-cakhia-3d/STYLE.md">STYLE.md</a> · <a href="styles/vn-cakhia-3d/demo/index.html">Demo HTML</a></sub>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="styles/vn-cakhia-shorts/demo/index.html"><img src="docs/cards/vn-cakhia-shorts-anim.webp" alt="vn-cakhia-shorts" width="220" /></a><br />
+      <b><code>vn-cakhia-shorts</code></b><br />
+      <sub>Biếm họa báo chí Cà khịa 2D · <code>9:16</code> / <code>16:9</code></sub><br />
+      <sub><a href="styles/vn-cakhia-shorts/STYLE.md">STYLE.md</a> · <a href="styles/vn-cakhia-shorts/demo/index.html">Demo HTML</a></sub>
+    </td>
+    <td align="center" width="33%" valign="top">
+      <a href="styles/vn-story-shorts/demo/index.html"><img src="docs/cards/vn-story-shorts-anim.webp" alt="vn-story-shorts" width="220" /></a><br />
+      <b><code>vn-story-shorts</code></b><br />
+      <sub>Kể chuyện tương tác ấm áp · <code>9:16</code> / <code>16:9</code></sub><br />
+      <sub><a href="styles/vn-story-shorts/STYLE.md">STYLE.md</a> · <a href="styles/vn-story-shorts/demo/index.html">Demo HTML</a></sub>
+    </td>
+  </tr>
+</table>
+
+<table>
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/vn-sarcastic-roast/demo/index.html"><img src="docs/cards/vn-sarcastic-roast-anim.webp" alt="vn-sarcastic-roast" width="380" /></a><br />
+      <b><code>vn-sarcastic-roast</code></b><br />
+      <sub>Châm biếm sắc bén, gạch bút đỏ & đóng mộc · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/vn-sarcastic-roast/STYLE.md">STYLE.md</a> · <a href="styles/vn-sarcastic-roast/demo/index.html">Demo HTML</a></sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/vn-news-brief/demo/index.html"><img src="docs/cards/vn-news-brief-anim.webp" alt="vn-news-brief" width="380" /></a><br />
+      <b><code>vn-news-brief</code></b><br />
+      <sub>Bản tin nhanh giấy sáng, xanh navy + đỏ · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/vn-news-brief/STYLE.md">STYLE.md</a> · <a href="styles/vn-news-brief/demo/index.html">Demo HTML</a></sub>
+    </td>
+  </tr>
+</table>
+
+### 2. Bộ 4 Style 3D, Tài liệu & Infographic quốc tế
+
+<table>
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/fern-3d-crime-room/demo/index.html"><img src="docs/cards/fern-3d-crime-room-anim.webp" alt="fern-3d-crime-room" width="380" /></a><br />
+      <b><code>fern-3d-crime-room</code></b><br />
+      <sub>Hiện trường 3D isometric phong cách Fern · Three.js · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/fern-3d-crime-room/STYLE.md">STYLE.md</a> · <a href="styles/fern-3d-crime-room/demo/index.html">Demo HTML</a></sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/ai-risk-creature-fable/demo/index.html"><img src="docs/cards/ai-risk-creature-fable-anim.webp" alt="ai-risk-creature-fable" width="380" /></a><br />
+      <b><code>ai-risk-creature-fable</code></b><br />
+      <sub>Ngụ ngôn thí nghiệm tư duy · Three.js + Cel · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/ai-risk-creature-fable/STYLE.md">STYLE.md</a> · <a href="styles/ai-risk-creature-fable/demo/index.html">Demo HTML</a></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/dayone-docu-essay/demo/index.html"><img src="docs/cards/dayone-docu-essay-anim.webp" alt="dayone-docu-essay" width="380" /></a><br />
+      <b><code>dayone-docu-essay</code></b><br />
+      <sub>Tiểu luận mực đen trắng & điểm nhấn đỏ thẫm · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/dayone-docu-essay/STYLE.md">STYLE.md</a> · <a href="styles/dayone-docu-essay/demo/index.html">Demo HTML</a></sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/infographics-flat-motion/demo/index.html"><img src="docs/cards/infographics-flat-motion-anim.webp" alt="infographics-flat-motion" width="380" /></a><br />
+      <b><code>infographics-flat-motion</code></b><br />
+      <sub>Infographic phẳng rực rỡ kiểu The Infographics Show · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/infographics-flat-motion/STYLE.md">STYLE.md</a> · <a href="styles/infographics-flat-motion/demo/index.html">Demo HTML</a></sub>
+    </td>
+  </tr>
+</table>
+
+> Xem bảng chỉ mục ngắn gọn tại [`styles/INDEX.md`](styles/INDEX.md) hoặc mở trang tài liệu React tại [`docs/index.html`](docs/index.html) để chạy live từng demo ngay trên trình duyệt.
 
 ---
 
@@ -52,9 +138,10 @@ explainer-video/
 │   ├── mcp/                     # MCP server cho Antigravity / Claude Code
 │   └── tests/                   # Bộ kiểm thử tự động (npm test)
 ├── tts/                         # Mã nguồn rút gọn VieNeu-TTS-Rust (2.6 MB + 33 giọng dựng sẵn)
-├── styles/                      # Các template dựng sẵn (vn-sarcastic-roast, vn-news-brief, vn-story-shorts, vn-cakhia-shorts)
+├── styles/                      # 9 template 2D & 3D (5 style Tiếng Việt + 4 style 3D/Tài liệu quốc tế)
+├── docs-app/                    # Mã nguồn trang tài liệu React + Vite (build ra docs/)
 ├── skills/explainer-video/      # Skill & tài liệu hướng dẫn cho AI agent
-└── docs/                        # Tài liệu kiến trúc (ARCHITECTURE.md)
+└── docs/                        # Bản build tĩnh trang tài liệu React + 9 live demos + preview cards
 ```
 
 ---
