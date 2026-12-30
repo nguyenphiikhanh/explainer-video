@@ -83,7 +83,7 @@ export async function buildCompleteFilm({
       if (withVoice && hasVoiceSource) {
         voiceWav = path.join(tmpWork, "voice.wav");
         const outSrt = outMp4 ? outMp4.replace(/\.mp4$/i, ".srt") : path.join(tmpWork, "captions.srt");
-        const sceneUnits =
+        const rawSceneUnits =
           Array.isArray(meta.voiceScenes) && meta.voiceScenes.length > 0
             ? meta.voiceScenes
             : Array.isArray(meta.captions) &&
@@ -91,6 +91,9 @@ export async function buildCompleteFilm({
                 meta.captions.map((c) => c.text).join(" ").trim() === String(meta.narration || "").trim()
               ? meta.captions
               : null;
+        // If caller explicitly passed --voice, let it override per-cue default demo voices
+        const sceneUnits =
+          rawSceneUnits && voice ? rawSceneUnits.map((s) => ({ ...s, voice })) : rawSceneUnits;
 
         hasExplicitCueTiming = Boolean(
           sceneUnits && sceneUnits.some((s) => typeof s.start === "number" && Number.isFinite(s.start))

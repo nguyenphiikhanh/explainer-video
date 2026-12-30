@@ -52,7 +52,7 @@ explainer-video/
 │   ├── mcp/                     # MCP server cho Antigravity / Claude Code
 │   └── tests/                   # Bộ kiểm thử tự động (npm test)
 ├── tts/                         # Mã nguồn rút gọn VieNeu-TTS-Rust (2.6 MB + 33 giọng dựng sẵn)
-├── styles/vn-sarcastic-roast/   # Template châm biếm tiếng Việt (STYLE.md + demo/index.html)
+├── styles/                      # Các template dựng sẵn (vn-sarcastic-roast, vn-news-brief, vn-story-shorts, vn-cakhia-shorts)
 ├── skills/explainer-video/      # Skill & tài liệu hướng dẫn cho AI agent
 └── docs/                        # Tài liệu kiến trúc (ARCHITECTURE.md)
 ```
@@ -106,11 +106,16 @@ export VIENEU_SERVER_URL=http://127.0.0.1:8080
 ### 1. Xem và chọn giọng đọc (33 giọng 3 miền + giọng nhân bản)
 
 ```bash
-# Liệt kê toàn bộ 33 giọng dựng sẵn và giọng clone đã lưu
-node core/cli.mjs voices
+# Xem toàn bộ danh sách 33 giọng dựng sẵn và giọng clone đã lưu
+npm run tts:voices
 
-# Lọc theo vùng miền hoặc giới tính
-node core/cli.mjs voices --region Nam --gender nu
+# Lọc thêm theo vùng miền / giới tính / phong cách
+npm run tts:voices -- --region Nam
+npm run tts:voices -- --gender female
+npm run tts:voices -- --style doc_truyen
+
+# Hoặc gọi trực tiếp qua CLI
+node core/cli.mjs voices --region Nam --gender female
 ```
 
 Một số giọng hợp phong cách châm biếm `vn-sarcastic-roast`:
@@ -125,12 +130,21 @@ Một số giọng hợp phong cách châm biếm `vn-sarcastic-roast`:
 # Xuất video 16:9 kèm giọng đọc VieNeu, phụ đề .srt, BGM, Foley SFX và poster WebP
 node core/build-film.mjs vn-sarcastic-roast \
   --aspect 16:9 \
+  --fps 30 --workers 4 \
   --voice adam_bua \
   --tts-model q8 \
   --prosody expressive \
   --speed 1.06 \
   --out out/roast-16x9.mp4 \
   --poster out/poster.webp
+
+# Hoặc xuất video dọc 9:16 theo style kể chuyện / cà khịa (hỗ trợ 30fps hoặc 60fps, model q8/base/enhanced)
+node core/build-film.mjs vn-cakhia-shorts \
+  --aspect 9:16 \
+  --fps 30 --workers 4 \
+  --voice hai_dang \
+  --tts-model enhanced \
+  --out out/cakhia-9x16.mp4
 
 # Hoặc dùng CLI để xuất đồng thời cả 16:9 và 9:16
 node core/cli.mjs render vn-sarcastic-roast \
