@@ -13,9 +13,14 @@ import { resolveScene, drawCutTransition } from "../../runtime/cinema.js";
 import {
   SATIRE_FONTS as F,
   SATIRE_COLORS as C,
+  CAKHIA_MASCOT,
   drawSatireBackdrop,
   drawSatireEnvironment,
   drawComicShadow,
+  drawDustPuff,
+  drawActionLines,
+  drawMotionTrail,
+  drawFlyingProp,
   drawSatireCharacter,
   drawSatireProp,
   drawSatireStamp,
@@ -25,10 +30,12 @@ import {
 } from "../../runtime/satire-kit.js";
 
 // ---------------------------------------------------------------------------
-// Satirical Cast: Smug "Visionary" Guru vs. Deadpan Burned-Out Realist
+// Cast: Trademark Channel Host `CAKHIA_MASCOT` ("Anh Tư Cà Khịa") vs. Guest Boss Hùng
 // ---------------------------------------------------------------------------
 
-const CHAR_HUNG = {
+const CHAR_HOST = CAKHIA_MASCOT; // Signature brand face kept across every vn-cakhia-shorts video!
+
+const CHAR_BOSS = {
   shirt: "#1E293B",
   suit: true,
   tie: C.red,
@@ -38,24 +45,11 @@ const CHAR_HUNG = {
   nose: "hooked",
   glasses: false,
   eyeBags: false,
-  accent: C.yellow,
-};
-
-const CHAR_TU = {
-  shirt: "#0D9488",
-  collar: C.ivory,
-  tie: "#334155",
-  skin: "#F4D5B8",
-  hair: "#1F2937",
-  hairStyle: "messy",
-  nose: "long",
-  glasses: true,
-  eyeBags: true,
-  accent: C.red,
+  accent: C.orange,
 };
 
 // ---------------------------------------------------------------------------
-// 4-Act Satirical Timeline (Synced to expressive roast narration)
+// 4-Act Kinetic Satirical Timeline (Continuous Locomotion + Physical Interaction!)
 // ---------------------------------------------------------------------------
 
 const SCENES = [
@@ -95,14 +89,17 @@ const CAPTIONS = [
 
 const EVENTS = [
   { t: 0.15, sfx: "pop", gain: 0.56 },
-  { t: 3.1, sfx: "click", gain: 0.50 },
+  { t: 2.95, sfx: "click", gain: 0.54 },
   { t: 5.8, sfx: "whoosh", gain: 0.62 },
+  { t: 8.85, sfx: "sub_drop", gain: 0.65 },
   { t: 9.2, sfx: "stamp", gain: 0.72 },
   { t: 12.2, sfx: "paper_flip", gain: 0.56 },
+  { t: 14.1, sfx: "pop", gain: 0.52 },
   { t: 15.8, sfx: "stamp", gain: 0.72 },
-  { t: 18.4, sfx: "whoosh", gain: 0.60 },
-  { t: 20.3, sfx: "sub_drop", gain: 0.68 },
-  { t: 21.8, sfx: "chime", gain: 0.58 },
+  { t: 18.4, sfx: "whoosh", gain: 0.62 },
+  { t: 19.65, sfx: "click", gain: 0.56 },
+  { t: 21.1, sfx: "sub_drop", gain: 0.70 },
+  { t: 22.0, sfx: "chime", gain: 0.58 },
 ];
 
 const stage = new ExplainerStage({
@@ -122,7 +119,7 @@ stage.meta.speed = 1.05;
 stage.meta.narration = CAPTIONS.map((c) => c.text).join(" ");
 
 // ---------------------------------------------------------------------------
-// ACT 1: Smug Chart to Mars vs. Employee's Empty Fly-Out Wallet (0.0 – 5.8s)
+// ACT 1: Boss Struts In -> Brand Host Walks Up & Shoves Empty Wallet Under Nose! (0.0 – 5.8s)
 // ---------------------------------------------------------------------------
 
 function drawAct1Vision(st, lt, t) {
@@ -131,65 +128,108 @@ function drawAct1Vision(st, lt, t) {
   drawSatireEnvironment(st, { kind: "office", groundY, t });
   drawSatireHeader(st, lt, "TẦM NHÌN VŨ TRỤ", false);
 
-  // Hand-drawn rocket chart standing proudly at top-center
-  const chartY = isPortrait ? 455 : 270;
-  drawSatireProp(ctx, "fake_chart", W * 0.5, chartY, {
-    scale: isPortrait ? 1.24 : 1.02,
+  // Easel chart slides in with spring bounce
+  const chartEnter = spring(clamp(lt * 2.2, 0, 5), 16, 0.75);
+  const chartY = isPortrait ? 458 : 272;
+  const chartX = lerp(W * 0.36, W * 0.5, clamp(chartEnter, 0, 1));
+  drawSatireProp(ctx, "fake_chart", chartX, chartY, {
+    scale: isPortrait ? 1.22 : 1.0,
     label: "THÁNG SAU X10!",
-    progress: clamp(lt / 2.2, 0.1, 1),
+    progress: clamp(lt / 2.0, 0.1, 1),
     t,
   });
 
-  const hungX = isPortrait ? W * 0.28 : W * 0.30;
-  const tuX = isPortrait ? W * 0.73 : W * 0.70;
   const sc = isPortrait ? 1.48 : 1.26;
 
-  drawComicShadow(ctx, hungX, groundY, 88, 16);
-  drawComicShadow(ctx, tuX, groundY, 88, 16);
+  // Dynamic positions: Boss struts in (0-1.3s), then recoils backward when Host shoves wallet in his face (3.0-4.2s)!
+  const bossEnter = Easing.easeOutCubic(clamp(lt / 1.2, 0, 1));
+  const bossRecoil = Easing.easeOutCubic(clamp((lt - 3.05) / 0.55, 0, 1));
+  const bossX =
+    lerp(isPortrait ? W * 0.14 : W * 0.18, isPortrait ? W * 0.34 : W * 0.36, bossEnter) -
+    bossRecoil * (isPortrait ? 115 : 130);
 
-  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
-    x: hungX,
+  // Trademark Host walks right up from right edge into Boss's personal space (1.5-3.0s)!
+  const hostWalk = Easing.easeOutCubic(clamp((lt - 1.45) / 1.45, 0, 1));
+  const hostX = lerp(isPortrait ? W * 0.84 : W * 0.80, isPortrait ? W * 0.61 : W * 0.58, hostWalk);
+
+  const bossMoving = lt < 1.15;
+  const bossShocked = lt >= 3.05;
+  const hostWalking = lt >= 1.45 && lt < 2.88;
+  const hostShoving = lt >= 2.88;
+
+  // Footstep dust puffs during locomotion & shock recoil!
+  if (bossMoving) drawDustPuff(ctx, bossX - 38, groundY - 4, (lt * 2.2) % 1, { dir: -1, scale: 0.9 });
+  if (hostWalking) drawDustPuff(ctx, hostX + 42, groundY - 4, ((lt - 1.45) * 2.4) % 1, { dir: 1, scale: 0.95 });
+  if (bossShocked && lt < 3.8) {
+    drawDustPuff(ctx, bossX + 34, groundY - 4, clamp((lt - 3.05) / 0.7, 0, 1), { dir: 1, scale: 1.1 });
+  }
+
+  drawComicShadow(ctx, bossX, groundY, 88, 16);
+  drawComicShadow(ctx, hostX, groundY, 88, 16);
+
+  const boss = drawSatireCharacter(ctx, CHAR_BOSS, {
+    x: bossX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: 1,
-    mood: "smug",
-    pose: "smug_point",
-    speaking: lt < 3.0,
-    lookAt: { x: W * 0.5, y: chartY },
-    reaction: "spark_fake",
+    locomotion: bossMoving ? "strut" : bossShocked ? "recoil" : "stand",
+    mood: bossShocked ? "jaw_drop" : "smug",
+    pose: bossMoving ? "walk_talk" : bossShocked ? "push_away" : "smug_point",
+    speaking: lt < 2.95,
+    lookAt: bossShocked ? { x: hostX - 95, y: groundY - 210 } : { x: chartX, y: chartY },
+    reaction: bossShocked ? "sweat_flood" : "spark_fake",
     t,
   });
 
-  // Megaphone blasting hype right from Hùng's hand!
-  drawSatireProp(ctx, "megaphone", hung.frontHand.x + 12, hung.frontHand.y - 6, {
-    scale: isPortrait ? 1.0 : 0.85,
-    t,
-  });
+  if (!bossShocked) {
+    drawSatireProp(ctx, "megaphone", boss.frontHand.x + 12, boss.frontHand.y - 6, {
+      scale: isPortrait ? 0.98 : 0.84,
+      t,
+    });
+  } else {
+    // Megaphone slips & tumbles slightly as Boss recoils!
+    const slip = clamp((lt - 3.05) / 0.45, 0, 1);
+    ctx.save();
+    ctx.translate(boss.backHand.x - 10, lerp(boss.backHand.y, groundY - 22, slip));
+    ctx.rotate(slip * 1.1);
+    drawSatireProp(ctx, "megaphone", 0, 0, { scale: 0.72, t });
+    ctx.restore();
+  }
 
-  const tu = drawSatireCharacter(ctx, CHAR_TU, {
-    x: tuX,
+  // Host reaches directly toward Boss's nose with the open empty wallet!
+  const walletTarget = hostShoving ? { x: bossX + (isPortrait ? 132 : 120), y: groundY - 215 * (isPortrait ? 1 : 0.85) } : null;
+  const host = drawSatireCharacter(ctx, CHAR_HOST, {
+    x: hostX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: -1,
-    mood: "side_eye",
-    pose: "offer",
-    speaking: false,
-    lookAt: { x: hungX, y: groundY - 260 },
-    reaction: "dots",
+    locomotion: hostWalking ? "walk" : hostShoving ? "lunge" : "stand",
+    mood: hostShoving ? "smug" : "side_eye",
+    pose: hostWalking ? "walk_talk" : hostShoving ? "offer" : "arms_crossed",
+    speaking: hostShoving,
+    reachTo: walletTarget,
+    lookAt: { x: bossX, y: groundY - 240 },
+    reaction: hostShoving ? null : "dots",
     t,
   });
 
-  // Empty wallet with buzzing fly held right out in Tú's hand!
-  if (lt > 2.2) {
-    const wp = spring(clamp((lt - 2.2) * 2.5, 0, 5), 16, 0.78);
-    drawSatireProp(ctx, "empty_wallet", tu.frontHand.x - 16, tu.frontHand.y + 4, {
-      scale: (isPortrait ? 1.15 : 0.96) * clamp(wp, 0.2, 1.06),
+  if (lt > 2.35) {
+    const wp = spring(clamp((lt - 2.35) * 3.0, 0, 5), 18, 0.74);
+    drawSatireProp(ctx, "empty_wallet", host.frontHand.x - 14, host.frontHand.y + 2, {
+      scale: (isPortrait ? 1.18 : 0.98) * clamp(wp, 0.2, 1.08),
       t,
     });
+    if (lt >= 3.0 && lt < 3.65) {
+      drawActionLines(ctx, host.frontHand.x - 20, host.frontHand.y - 10, {
+        radius: 54,
+        color: C.red,
+        progress: (lt - 3.0) / 0.65,
+      });
+    }
   }
 
-  if (lt < 3.1) {
-    drawComicBubble(st, "Tháng sau X10 nhé!", hung.headTop.x + 48, hung.headTop.y - 62, {
+  if (lt < 3.0) {
+    drawComicBubble(st, "Tháng sau X10 nhé!", clamp(boss.headTop.x + 70, 260, W - 260), boss.headTop.y - 54, {
       bg: C.yellow,
       color: C.ink,
       tailSide: "left",
@@ -197,18 +237,18 @@ function drawAct1Vision(st, lt, t) {
       size: isPortrait ? 25 : 22,
     });
   } else {
-    drawComicBubble(st, "Ví em chỉ có ruồi...", tu.headTop.x - 36, tu.headTop.y - 62, {
+    drawComicBubble(st, "Ví em chỉ có ruồi!", clamp(host.headTop.x - 42, 260, W - 260), host.headTop.y - 54, {
       bg: C.ivory,
       color: C.ink,
       tailSide: "right",
-      alpha: Easing.easeOutCubic(clamp((lt - 3.1) / 0.25, 0, 1)),
+      alpha: Easing.easeOutCubic(clamp((lt - 3.1) / 0.22, 0, 1)),
       size: isPortrait ? 25 : 22,
     });
   }
 }
 
 // ---------------------------------------------------------------------------
-// ACT 2: 3-Hour Buzzword Meeting vs. Flaming Laptop & Deadline Bomb (5.8 – 12.2s, DARK)
+// ACT 2: Boss Tosses Deadline Bomb -> Host Bats It, Slams Desk & Roasts Back! (5.8 – 12.2s, DARK)
 // ---------------------------------------------------------------------------
 
 function drawAct2Meeting(st, lt, t) {
@@ -217,46 +257,123 @@ function drawAct2Meeting(st, lt, t) {
   drawSatireEnvironment(st, { kind: "stage_dark", groundY, t });
   drawSatireHeader(st, lt, "HỌP CHIẾN LƯỢC 3 TIẾNG", true);
 
-  const hungX = isPortrait ? W * 0.26 : W * 0.28;
-  const tuX = isPortrait ? W * 0.75 : W * 0.73;
-  const deskX = W * 0.5;
   const sc = isPortrait ? 1.46 : 1.24;
+  const deskX = W * 0.5;
 
-  drawComicShadow(ctx, hungX, groundY, 85, 16, true);
-  drawComicShadow(ctx, tuX, groundY, 85, 16, true);
+  // Desk shakes violently right when Host executes table_slam at lt=3.05s!
+  const slamHit = lt >= 3.02 && lt < 3.45;
+  const deskShakeY = slamHit ? Math.sin((lt - 3.02) * 58) * 9 * (1 - (lt - 3.02) / 0.43) : 0;
 
-  // Desk with flaming laptop + ticking DEADLINE bomb between them!
-  drawSatireProp(ctx, "desk", deskX, groundY - 122, { scale: isPortrait ? 1.05 : 0.94, t });
-  drawSatireProp(ctx, "laptop_fire", deskX - 46, groundY - 170, { scale: isPortrait ? 0.98 : 0.86, t });
-  drawSatireProp(ctx, "deadline_bomb", deskX + 76, groundY - 172, { scale: isPortrait ? 0.96 : 0.84, label: "DEADLINE", t });
+  // Boss leans cockily early, then recoils when Host slams the desk and jabs finger at him!
+  const bossRecoil = Easing.easeOutCubic(clamp((lt - 3.05) / 0.4, 0, 1));
+  const bossX = (isPortrait ? W * 0.24 : W * 0.28) - bossRecoil * (isPortrait ? 45 : 65);
+  const hostLunge = Easing.easeOutCubic(clamp((lt - 2.65) / 0.55, 0, 1));
+  const hostX = (isPortrait ? W * 0.77 : W * 0.73) - hostLunge * (isPortrait ? 52 : 58);
 
-  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
-    x: hungX,
+  drawComicShadow(ctx, bossX, groundY, 85, 16, true);
+  drawComicShadow(ctx, hostX, groundY, 85, 16, true);
+
+  // Desk + blazing laptop that jumps upward on desk slam!
+  const laptopHop = slamHit ? -Math.abs(Math.sin((lt - 3.02) * 26)) * 24 : 0;
+  drawSatireProp(ctx, "desk", deskX, groundY - 122 + deskShakeY, { scale: isPortrait ? 1.05 : 0.94, t });
+  drawSatireProp(ctx, "laptop_fire", deskX - 38, groundY - 170 + deskShakeY + laptopHop, {
+    scale: isPortrait ? 1.0 : 0.88,
+    t,
+  });
+
+  // Boss poses: flex (0-1.15s) -> tosses DEADLINE bomb across desk (1.15-1.8s) -> recoils from Host's slam (3.05s+)!
+  const bossTossing = lt >= 1.1 && lt < 1.85;
+  const boss = drawSatireCharacter(ctx, CHAR_BOSS, {
+    x: bossX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: 1,
-    mood: "fake_smile",
-    pose: "flex",
-    speaking: lt < 3.6,
-    lookAt: { x: tuX, y: groundY - 240 },
+    locomotion: bossRecoil > 0.15 ? "recoil" : lt < 1.1 ? "hop" : "stand",
+    mood: bossRecoil > 0.2 ? "nervous" : "fake_smile",
+    pose: bossTossing ? "offer" : bossRecoil > 0.2 ? "push_away" : "flex",
+    speaking: lt < 2.8,
+    lookAt: { x: hostX, y: groundY - 240 },
+    reaction: bossRecoil > 0.2 ? "sweat_flood" : null,
     t,
   });
-  drawSatireProp(ctx, "golden_mic", hung.frontHand.x + 6, hung.frontHand.y - 12, { scale: 0.95, t });
+  if (!bossTossing) {
+    drawSatireProp(ctx, "golden_mic", boss.frontHand.x + 6, boss.frontHand.y - 12, { scale: 0.94, t });
+  }
 
-  const tu = drawSatireCharacter(ctx, CHAR_TU, {
-    x: tuX,
+  // Host choreography:
+  // 0.0-1.8s: double_facepalm in disbelief -> 1.8-2.55s: shocked push_away dodging bomb ->
+  // 2.55-3.45s: dramatic table_slam! -> 3.45s+: aggressive poke right across desk!
+  let hostPose = "double_facepalm";
+  let hostMood = "deadpan";
+  let hostLoco = "stand";
+  let hostActionP = 0.5;
+  let hostReach = null;
+  let hostReact = "vein";
+
+  if (lt >= 1.75 && lt < 2.55) {
+    hostPose = "push_away";
+    hostMood = "jaw_drop";
+    hostLoco = "recoil";
+    hostReact = "shock_bolts";
+  } else if (lt >= 2.55 && lt < 3.45) {
+    hostPose = "table_slam";
+    hostMood = "rage";
+    hostLoco = "lunge";
+    hostActionP = clamp((lt - 2.55) / 0.5, 0, 1);
+    hostReact = "vein";
+  } else if (lt >= 3.45) {
+    hostPose = "poke";
+    hostMood = "smug";
+    hostLoco = "lunge";
+    hostReach = { x: deskX - 55, y: groundY - 210 };
+    hostReact = null;
+  }
+
+  const host = drawSatireCharacter(ctx, CHAR_HOST, {
+    x: hostX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: -1,
-    mood: "deadpan",
-    pose: "facepalm",
-    speaking: false,
-    reaction: "vein",
+    locomotion: hostLoco,
+    mood: hostMood,
+    pose: hostPose,
+    actionPhase: hostActionP,
+    reachTo: hostReach,
+    speaking: lt >= 3.3,
+    lookAt: { x: bossX, y: groundY - 235 },
+    reaction: hostReact,
     t,
   });
 
-  if (lt < 3.3) {
-    drawComicBubble(st, "Tư duy đột phá 4.0!", hung.headTop.x + 64, hung.headTop.y - 68, {
+  // Flying DEADLINE bomb tossed by Boss at lt=1.2-2.2s, landing on the desk right in front of Host!
+  const bombLandX = deskX + 74;
+  const bombLandY = groundY - 172 + deskShakeY + laptopHop * 0.8;
+  if (lt >= 1.15 && lt < 2.15) {
+    drawFlyingProp(ctx, "deadline_bomb", boss.frontHand.x + 10, boss.frontHand.y, bombLandX, bombLandY, (lt - 1.15) / 1.0, {
+      arcHeight: isPortrait ? 190 : 140,
+      spin: Math.PI * 2.2,
+      scale: isPortrait ? 0.96 : 0.84,
+      label: "DEADLINE",
+      t,
+    });
+  } else if (lt >= 2.15) {
+    drawSatireProp(ctx, "deadline_bomb", bombLandX, bombLandY, {
+      scale: isPortrait ? 0.96 : 0.84,
+      label: "DEADLINE",
+      t,
+    });
+  }
+
+  // Slam impact VFX right on the desk surface!
+  if (lt >= 3.02 && lt < 3.65) {
+    const sp = (lt - 3.02) / 0.63;
+    drawActionLines(ctx, deskX + 35, groundY - 132, { radius: 74, color: C.yellow, progress: sp, rays: 12 });
+    drawDustPuff(ctx, deskX + 55, groundY - 132, sp, { dir: 1, scale: 1.15 });
+    drawDustPuff(ctx, deskX + 10, groundY - 132, sp, { dir: -1, scale: 1.15 });
+  }
+
+  if (lt < 2.6) {
+    drawComicBubble(st, "Tư duy đột phá 4.0!", clamp(boss.headTop.x + 86, 260, W - 260), boss.headTop.y - 56, {
       bg: C.yellow,
       color: C.ink,
       tailSide: "left",
@@ -265,11 +382,10 @@ function drawAct2Meeting(st, lt, t) {
     });
   }
 
-  // Heavy red editorial stamp slamming down at lt = 3.4s!
   if (lt >= 3.4) {
     drawSatireStamp(st, "NÓI HAY LÀM ĐÂU?", W * 0.5, isPortrait ? 450 : 255, {
       progress: clamp((lt - 3.4) / 0.65, 0, 1),
-      angle: -0.12,
+      angle: -0.11,
       color: C.red,
       size: isPortrait ? 42 : 34,
     });
@@ -277,7 +393,7 @@ function drawAct2Meeting(st, lt, t) {
 }
 
 // ---------------------------------------------------------------------------
-// ACT 3: "Start Next Monday!" Slumped on Sofa at 23:59 (12.2 – 18.4s)
+// ACT 3: Boss Flops on Sofa -> Brand Host Walks Up, Pokes Shoulder & Slow-Claps! (12.2 – 18.4s)
 // ---------------------------------------------------------------------------
 
 function drawAct3Monday(st, lt, t) {
@@ -287,42 +403,74 @@ function drawAct3Monday(st, lt, t) {
   drawSatireHeader(st, lt, "BẮT ĐẦU TỪ THỨ HAI", false);
 
   const sofaX = isPortrait ? W * 0.34 : W * 0.36;
-  const tuX = isPortrait ? W * 0.77 : W * 0.72;
   const sc = isPortrait ? 1.44 : 1.24;
 
+  // Brand Host walks in briskly from right edge right up beside the sofa (0.0-1.65s)!
+  const walkP = Easing.easeOutCubic(clamp(lt / 1.65, 0, 1));
+  const hostX = lerp(isPortrait ? W * 0.86 : W * 0.82, isPortrait ? W * 0.59 : W * 0.56, walkP);
+  const hostWalking = lt < 1.6;
+  const hostPoking = lt >= 1.6 && lt < 3.4;
+  const hostClapping = lt >= 3.4;
+
+  if (hostWalking) {
+    drawDustPuff(ctx, hostX + 42, groundY - 4, (lt * 2.5) % 1, { dir: 1, scale: 0.95 });
+  }
+
   drawComicShadow(ctx, sofaX, groundY, 155, 18);
-  drawComicShadow(ctx, tuX, groundY, 85, 16);
+  drawComicShadow(ctx, hostX, groundY, 85, 16);
 
   drawSatireProp(ctx, "sofa", sofaX, groundY - 76, { scale: isPortrait ? 1.04 : 0.92, t });
 
-  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
-    x: sofaX - 16,
+  // Boss reacts when Host pokes his shoulder: jumps slightly at lt=1.9s, then dismissively waves him off!
+  const bossStartle = lt >= 1.85 && lt < 2.45;
+  const bossWave = lt >= 3.4;
+  const boss = drawSatireCharacter(ctx, CHAR_BOSS, {
+    x: sofaX - 14,
     y: groundY - 138 * sc,
     scale: sc,
     facing: 1,
-    mood: "smug",
-    pose: "slump",
-    speaking: lt > 2.2 && lt < 5.6,
-    lookAt: { x: sofaX + 70, y: groundY - 140 },
+    locomotion: "slump",
+    jumpY: bossStartle ? -Math.sin(((lt - 1.85) / 0.6) * Math.PI) * 16 : 0,
+    mood: bossStartle ? "jaw_drop" : "smug",
+    pose: bossWave ? "wave_bye" : "slump",
+    speaking: lt > 2.3 && lt < 5.5,
+    lookAt: bossStartle || bossWave ? { x: hostX, y: groundY - 250 } : { x: sofaX + 70, y: groundY - 140 },
     t,
   });
 
-  // Buzzing phone held right in Hùng's lounging hand!
-  drawSatireProp(ctx, "phone_buzz", hung.frontHand.x + 12, hung.frontHand.y - 16, { scale: 0.96, t });
+  if (!bossWave) {
+    drawSatireProp(ctx, "phone_buzz", boss.frontHand.x + 12, boss.frontHand.y - 16, { scale: 0.96, t });
+  } else {
+    // Phone rests on sofa arm while Boss dismissively waves!
+    drawSatireProp(ctx, "phone_buzz", sofaX + 128, groundY - 102, { scale: 0.85, t });
+  }
 
-  const tu = drawSatireCharacter(ctx, CHAR_TU, {
-    x: tuX,
+  // Host physically reaches out to poke/tap Boss's shoulder, then switches to sarcastic slow clap!
+  const host = drawSatireCharacter(ctx, CHAR_HOST, {
+    x: hostX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: -1,
-    mood: "eyeroll",
-    pose: "shrug",
-    lookAt: { x: sofaX, y: groundY - 220 },
-    reaction: "question_rain",
+    locomotion: hostWalking ? "walk" : "stand",
+    mood: hostClapping ? "eyeroll" : hostPoking ? "side_eye" : "deadpan",
+    pose: hostWalking ? "walk_talk" : hostPoking ? "shoulder_tap" : "clap_slow",
+    reachTo: hostPoking ? { x: boss.shoulder.x + 26, y: boss.shoulder.y - 4 } : null,
+    speaking: hostClapping,
+    lookAt: { x: boss.eyeCenter.x, y: boss.eyeCenter.y },
+    reaction: hostClapping ? "question_rain" : null,
     t,
   });
 
-  drawComicBubble(st, "Thứ Hai tuần sau làm!", hung.headTop.x + 68, hung.headTop.y - 68, {
+  if (lt >= 1.85 && lt < 2.55) {
+    drawActionLines(ctx, host.frontHand.x - 10, host.frontHand.y, {
+      radius: 36,
+      rays: 7,
+      color: C.red,
+      progress: (lt - 1.85) / 0.7,
+    });
+  }
+
+  drawComicBubble(st, "Thứ Hai tuần sau làm!", clamp(boss.headTop.x + 80, 260, W - 260), boss.headTop.y - 56, {
     bg: C.yellow,
     color: C.ink,
     tailSide: "left",
@@ -330,7 +478,6 @@ function drawAct3Monday(st, lt, t) {
     size: isPortrait ? 25 : 22,
   });
 
-  // Giant red stamp slamming down on "HẸN THỨ HAI"
   if (lt >= 3.5) {
     drawSatireStamp(st, "HẸN THỨ HAI!", W * 0.5, isPortrait ? 450 : 250, {
       progress: clamp((lt - 3.5) / 0.6, 0, 1),
@@ -342,7 +489,7 @@ function drawAct3Monday(st, lt, t) {
 }
 
 // ---------------------------------------------------------------------------
-// ACT 4: Mic Drop Punchline! (18.4 – 24.0s)
+// ACT 4: Brand Host Dashes In, SNATCHES Mic From Boss & Drops It Center Stage! (18.4 – 24.0s)
 // ---------------------------------------------------------------------------
 
 function drawAct4MicDrop(st, lt, t) {
@@ -350,7 +497,6 @@ function drawAct4MicDrop(st, lt, t) {
   const groundY = isPortrait ? 1190 : 735;
   drawSatireEnvironment(st, { kind: "office", groundY, t });
 
-  // Bold hard-shadowed satirical punchline banner at top!
   const enter = Easing.easeOutCubic(clamp(lt / 0.4, 0, 1));
   const cardW = isPortrait ? safe.w : 1220;
   const cardH = isPortrait ? 310 : 220;
@@ -393,66 +539,109 @@ function drawAct4MicDrop(st, lt, t) {
     alpha: enter,
   });
 
-  const hungX = isPortrait ? W * 0.28 : W * 0.34;
-  const tuX = isPortrait ? W * 0.72 : W * 0.66;
   const sc = isPortrait ? 1.48 : 1.24;
 
-  drawComicShadow(ctx, hungX, groundY, 86, 16);
-  drawComicShadow(ctx, tuX, groundY, 86, 16);
+  // Choreography:
+  // 0.0-1.05s: Host sprints/lunges in from right -> 1.05-1.55s: SNATCHES golden mic right from Boss's hand!
+  // 1.55-2.55s: Host steps back proudly holding mic -> 2.55s+: Dramatic MIC DROP + trademark wink!
+  const dashP = Easing.easeOutCubic(clamp(lt / 1.05, 0, 1));
+  const stepBackP = Easing.easeOutCubic(clamp((lt - 1.55) / 0.7, 0, 1));
+  const hostX =
+    lerp(isPortrait ? W * 0.85 : W * 0.78, isPortrait ? W * 0.53 : W * 0.52, dashP) +
+    stepBackP * (isPortrait ? 145 : 135);
 
-  const hung = drawSatireCharacter(ctx, CHAR_HUNG, {
-    x: hungX,
+  const bossStumble = Easing.easeOutCubic(clamp((lt - 1.15) / 0.55, 0, 1));
+  const bossX = lerp(isPortrait ? W * 0.34 : W * 0.39, isPortrait ? W * 0.22 : W * 0.28, bossStumble);
+
+  if (lt < 1.05) {
+    drawMotionTrail(ctx, hostX + 120, groundY - 210, hostX + 18, groundY - 210, { color: C.yellow, lines: 4, alpha: 0.75 });
+    drawDustPuff(ctx, hostX + 46, groundY - 4, (lt * 3.0) % 1, { dir: 1, scale: 1.05 });
+  }
+  if (lt >= 1.15 && lt < 1.85) {
+    drawDustPuff(ctx, bossX + 35, groundY - 4, (lt - 1.15) / 0.7, { dir: 1, scale: 1.1 });
+  }
+
+  drawComicShadow(ctx, bossX, groundY, 86, 16);
+  drawComicShadow(ctx, hostX, groundY, 86, 16);
+
+  const micSnatched = lt >= 1.2;
+  const boss = drawSatireCharacter(ctx, CHAR_BOSS, {
+    x: bossX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: 1,
-    mood: "nervous",
-    pose: "idle",
-    lookAt: { x: tuX, y: groundY - 240 },
-    reaction: "sweat_flood",
+    locomotion: micSnatched ? "recoil" : "stand",
+    mood: micSnatched ? "nervous" : "fake_smile",
+    pose: micSnatched ? "shrug" : "smug_point",
+    speaking: !micSnatched,
+    lookAt: { x: hostX, y: groundY - 240 },
+    reaction: micSnatched ? "sweat_flood" : null,
     t,
   });
 
-  const tu = drawSatireCharacter(ctx, CHAR_TU, {
-    x: tuX,
+  const isDashing = lt < 1.02;
+  const isSnatching = lt >= 1.02 && lt < 1.55;
+  const isDropping = lt >= 2.35;
+
+  const host = drawSatireCharacter(ctx, CHAR_HOST, {
+    x: hostX,
     y: groundY - 138 * sc,
     scale: sc,
     facing: -1,
-    mood: "smug",
-    pose: "mic_drop",
-    speaking: lt < 4.5,
-    lookAt: { x: hungX, y: groundY - 240 },
+    locomotion: isDashing ? "run" : isSnatching ? "lunge" : stepBackP > 0 && stepBackP < 0.95 ? "strut" : "stand",
+    mood: isDropping ? "wink" : "smug",
+    pose: isDashing ? "walk_talk" : isSnatching ? "snatch" : isDropping ? "mic_drop" : "smug_point",
+    actionPhase: isSnatching ? clamp((lt - 1.02) / 0.4, 0, 1) : 1,
+    reachTo: isSnatching ? { x: boss.frontHand.x + 10, y: boss.frontHand.y } : null,
+    speaking: lt >= 1.4 && lt < 4.8,
+    lookAt: { x: bossX, y: groundY - 240 },
     t,
   });
 
-  // Live MIC DROP physics: golden mic drops straight from Tú's outstretched hand onto the floor!
-  const dropP = Easing.easeInCubic(clamp((lt - 1.4) / 0.55, 0, 1));
-  const micX = tu.frontHand.x - 10;
-  const micY = lerp(tu.frontHand.y, groundY - 14, dropP);
-  ctx.save();
-  ctx.translate(micX, micY);
-  ctx.rotate(dropP * 1.45);
-  drawSatireProp(ctx, "golden_mic", 0, 0, { scale: 0.96, t });
-  ctx.restore();
-
-  // Comic shock rings on floor impact!
-  if (lt >= 1.92) {
-    const rp = clamp((lt - 1.92) / 0.7, 0, 1);
-    if (rp < 1) {
-      ctx.save();
-      ctx.strokeStyle = C.red;
-      ctx.lineWidth = 4;
-      ctx.globalAlpha = 1 - rp;
-      ctx.beginPath();
-      ctx.ellipse(micX, groundY - 4, 24 + rp * 86, 8 + rp * 24, 0, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
+  // Hand-to-hand Golden Mic transfer + dramatic floor bounce drop!
+  if (!micSnatched) {
+    drawSatireProp(ctx, "golden_mic", boss.frontHand.x + 8, boss.frontHand.y - 10, { scale: 0.96, t });
+  } else if (lt < 2.55) {
+    drawSatireProp(ctx, "golden_mic", host.frontHand.x - 8, host.frontHand.y - 10, { scale: 0.96, t });
+    if (lt < 1.65) {
+      drawActionLines(ctx, host.frontHand.x, host.frontHand.y - 8, {
+        radius: 56,
+        color: C.yellow,
+        progress: (lt - 1.2) / 0.45,
+      });
     }
-    drawSatireStamp(st, "CHỐT HẠ!", W * 0.5, isPortrait ? 650 : 395, {
-      progress: clamp((lt - 1.95) / 0.55, 0, 1),
-      angle: -0.1,
-      color: C.teal,
-      size: isPortrait ? 40 : 32,
-    });
+  } else {
+    const dropP = Easing.easeInCubic(clamp((lt - 2.55) / 0.45, 0, 1));
+    const bounce = lt >= 3.0 ? Math.abs(Math.sin((lt - 3.0) * 14)) * Math.exp(-(lt - 3.0) * 4.5) * 32 : 0;
+    const micX = host.frontHand.x - 10;
+    const micY = lerp(host.frontHand.y, groundY - 14, dropP) - bounce;
+    ctx.save();
+    ctx.translate(micX, micY);
+    ctx.rotate(dropP * 1.45);
+    drawSatireProp(ctx, "golden_mic", 0, 0, { scale: 0.96, t });
+    ctx.restore();
+
+    if (lt >= 2.98) {
+      const rp = clamp((lt - 2.98) / 0.7, 0, 1);
+      if (rp < 1) {
+        ctx.save();
+        ctx.strokeStyle = C.red;
+        ctx.lineWidth = 4;
+        ctx.globalAlpha = 1 - rp;
+        ctx.beginPath();
+        ctx.ellipse(micX, groundY - 4, 24 + rp * 92, 8 + rp * 26, 0, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
+        drawDustPuff(ctx, micX - 24, groundY - 6, rp, { dir: -1, scale: 0.95 });
+        drawDustPuff(ctx, micX + 24, groundY - 6, rp, { dir: 1, scale: 0.95 });
+      }
+      drawSatireStamp(st, "CHỐT HẠ!", W * 0.5, isPortrait ? 650 : 395, {
+        progress: clamp((lt - 3.0) / 0.55, 0, 1),
+        angle: -0.1,
+        color: C.teal,
+        size: isPortrait ? 40 : 32,
+      });
+    }
   }
 }
 
@@ -466,12 +655,18 @@ stage.start((t, st) => {
 
   drawSatireBackdrop(st, t, { dark, halftone: true, hazardBars: dark });
 
-  // Subtle comic camera shake on rubber stamp slams (t=9.2, 15.8, 20.3)
+  // Comic impact camera shake on wallet shove (3.05s), desk slam (8.85s), stamp slams & mic drop!
   const impactShake =
-    (Math.abs(t - 9.25) < 0.25 || Math.abs(t - 15.75) < 0.25 || Math.abs(t - 20.35) < 0.25) ? 6.5 : 0;
-  const camZoom = 1 + Math.sin(t * 0.7) * 0.007;
-  const camX = Math.sin(t * 0.45) * 3;
-  const camY = Math.cos(t * 0.4) * 2.5;
+    Math.abs(t - 3.08) < 0.2 ||
+    Math.abs(t - 8.88) < 0.28 ||
+    Math.abs(t - 9.25) < 0.22 ||
+    Math.abs(t - 15.75) < 0.22 ||
+    Math.abs(t - 21.45) < 0.24
+      ? 7.0
+      : 0;
+  const camZoom = 1 + Math.sin(t * 0.85) * 0.008;
+  const camX = Math.sin(t * 0.55) * 3.5;
+  const camY = Math.cos(t * 0.45) * 2.5;
 
   st.useCamera({ zoom: camZoom, x: camX, y: camY, shake: impactShake, t, seed: 888 }, () => {
     if (index === 0) drawAct1Vision(st, localT, t);

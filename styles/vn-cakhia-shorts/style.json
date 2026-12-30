@@ -6,8 +6,8 @@
   "order": 4,
   "titleEn": "Vietnamese Satirical Editorial-Cartoon Shorts (9:16)",
   "titleZh": "越南语讽刺漫画吐槽风竖屏故事",
-  "taglineEn": "Bold-inked 9:16 satirical caricature storytelling style for Vietnamese roasts, office satire, and sharp social commentary — with exaggerated expressions, comic props, red rubber stamps, and punchy karaoke captions.",
-  "taglineZh": "粗黑描边讽刺漫画风9:16竖屏模板：夸张角色微表情、硬阴影吐槽道具、红印章暴击与高对比逐词高亮字幕。",
+  "taglineEn": "Bold-inked 9:16 satirical caricature style featuring a recurring trademark host face (CAKHIA_MASCOT) and high-energy kinetic character interactions — walking, lunging, poking, desk-slamming, mic-snatching, flying props, red stamps, and punchy karaoke captions.",
+  "taglineZh": "粗黑描边讽刺漫画风9:16竖屏模板：固定品牌主角脸谱、高动态角色走位与物理互动（推搡、拍桌、抢麦、飞道具）、红印章暴击与逐词高亮字幕。",
   "palette": [
     "#F4ECD8",
     "#111827",
@@ -26,9 +26,9 @@
     "16:9"
   ],
   "tech": [
-    "Dedicated /core/runtime/satire-kit.js editorial-cartoon engine: 4px bold ink outlines, Ben-Day halftone newsprint, and hard comic offset shadows",
-    "Exaggerated caricature character rig: smug cocked eyebrows, side-eye, deadpan eyelids, OT eye bags, facepalm, shrug, mic-drop, anger vein, and sweat flood",
-    "Satirical props & FX: rocket fake_chart, fly-out empty_wallet, flaming laptop_fire, deadline_bomb, megaphone, red rubber stamp slams, and high-contrast comic karaoke captions"
+    "Signature recurring brand host (`CAKHIA_MASCOT` / `createBrandHost`) with sculpted jawline, rebellious yellow-streaked cowlick tuft, low-perched acid-yellow shades, and `!` lapel pin",
+    "Kinetic 2-bone locomotion & IK rig (`walk`, `strut`, `run`, `lunge`, `recoil`, `hop`, `reachTo`, `poke`, `shoulder_tap`, `table_slam`, `snatch`, `clap_slow`) with dust puffs & motion trails",
+    "Interactive satirical props & FX (`drawFlyingProp`, `drawActionLines`, `empty_wallet`, `fake_chart`, `laptop_fire`, `deadline_bomb`, `golden_mic`, red rubber stamps, comic karaoke captions)"
   ],
   "bestForEn": [
     "Vietnamese satirical storytelling, workplace/startup roasts, hustle-culture mockery, and sharp cà khịa shorts",
