@@ -3,10 +3,10 @@ import { STYLES_CATALOG } from "../data/docsData.js";
 import CodeBlock from "./CodeBlock.jsx";
 
 const FILTERS = [
-  { id: "all", label: "Tất cả (9)" },
-  { id: "vn", label: "Tiếng Việt (5)" },
-  { id: "intl", label: "Quốc tế & Tài liệu (4)" },
-  { id: "3d", label: "3D Three.js (3)" },
+  { id: "all", label: `Tất cả (${STYLES_CATALOG.length})` },
+  { id: "vn", label: `Tiếng Việt (${STYLES_CATALOG.filter((s) => s.group === "vn").length})` },
+  { id: "intl", label: `Quốc tế & Tài liệu (${STYLES_CATALOG.filter((s) => s.group === "intl").length})` },
+  { id: "3d", label: `3D Three.js (${STYLES_CATALOG.filter((s) => s.is3D).length})` },
   { id: "9:16", label: "Ưu tiên dọc 9:16" },
   { id: "16:9", label: "Ưu tiên ngang 16:9" },
 ];

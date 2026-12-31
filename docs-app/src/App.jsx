@@ -3,7 +3,7 @@ import Sidebar from "./components/Sidebar.jsx";
 import StyleGallery from "./components/StyleGallery.jsx";
 import VoiceExplorer from "./components/VoiceExplorer.jsx";
 import CodeBlock from "./components/CodeBlock.jsx";
-import { NAV_SECTIONS, BGM_LIST, FOLEY_SFX, AGENT_PROMPTS } from "./data/docsData.js";
+import { NAV_SECTIONS, STYLES_CATALOG, BGM_LIST, FOLEY_SFX, AGENT_PROMPTS } from "./data/docsData.js";
 
 export default function App() {
   const [activeId, setActiveId] = useState("overview");
@@ -73,7 +73,7 @@ export default function App() {
 
           <div className="stat-grid">
             <div className="stat-card">
-              <div className="stat-val">9</div>
+              <div className="stat-val">{STYLES_CATALOG.length}</div>
               <div className="stat-label">Style Demo 2D &amp; 3D</div>
             </div>
             <div className="stat-card">
@@ -133,7 +133,7 @@ export default function App() {
               <tbody>
                 <tr>
                   <td><code>styles/</code></td>
-                  <td>9 template sẵn có (5 style Tiếng Việt + 4 style 3D/Tài liệu quốc tế), mỗi style gồm <code>style.json</code>, <code>STYLE.md</code>, <code>demo/index.html</code>.</td>
+                  <td>{STYLES_CATALOG.length} template sẵn có (5 style Tiếng Việt + 6 style 3D, Tài liệu, Lịch sử &amp; Nghệ thuật quốc tế), mỗi style gồm <code>style.json</code>, <code>STYLE.md</code>, <code>demo/index.html</code>.</td>
                 </tr>
                 <tr>
                   <td><code>core/runtime/</code></td>
@@ -153,19 +153,19 @@ export default function App() {
                 </tr>
                 <tr>
                   <td><code>docs-app/</code> &amp; <code>docs/</code></td>
-                  <td>Mã nguồn React + Vite và bản build tĩnh của trang tài liệu này kèm 9 demo chạy trực tiếp.</td>
+                  <td>Mã nguồn React + Vite và bản build tĩnh của trang tài liệu này kèm {STYLES_CATALOG.length} demo chạy trực tiếp.</td>
                 </tr>
               </tbody>
             </table>
           </div>
         </section>
 
-        {/* ======================== 02 · THƯ VIỆN 9 STYLE ======================== */}
+        {/* ======================== 02 · THƯ VIỆN STYLE ======================== */}
         <section id="styles" className="doc-section">
           <div className="section-head">
             <span className="section-num">02</span>
             <div>
-              <h2>Thư viện 9 Style Demo trực quan</h2>
+              <h2>Thư viện {STYLES_CATALOG.length} Style Demo trực quan</h2>
               <p className="section-desc">
                 Bấm vào bất kỳ thẻ nào để <strong>chạy trực tiếp demo Canvas / Three.js</strong> ngay trên trình duyệt và chuyển đổi tức thì giữa tỷ lệ dọc <code>9:16</code> và ngang <code>16:9</code>.
               </p>
@@ -433,9 +433,14 @@ mkdir -p ~/.claude/skills
 ln -s "$PWD/skills/explainer-video" ~/.claude/skills/explainer-video
 claude mcp add explainer-studio -- node "$PWD/core/mcp/server.mjs"
 
-# OpenAI Codex / Cursor
+# OpenAI Codex / Cursor + MCP Server
 mkdir -p ~/.codex/skills
-ln -s "$PWD/skills/explainer-video" ~/.codex/skills/explainer-video`}
+ln -s "$PWD/skills/explainer-video" ~/.codex/skills/explainer-video
+codex mcp add explainer_video_studio -- node "$PWD/core/mcp/server.mjs"
+
+# Chạy Mini Studio Web UI (Codex + MCP · stream MP4 không lưu đĩa)
+npm run studio:key:create -- --admin --label "Admin"
+npm run studio`}
           />
 
           <h3 className="sub-heading">Prompt mẫu bấm sao chép dùng ngay</h3>

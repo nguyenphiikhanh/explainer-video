@@ -11,6 +11,7 @@ import { fileURLToPath } from "node:url";
 import { loadAllStyles, groupByStation } from "./build-catalog.mjs";
 import { launchHeadlessBrowser } from "../render/browser.mjs";
 import { renderExplainer } from "../render/render-video.mjs";
+import { isDirectCliRun } from "../render/server.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const REPO_ROOT = path.resolve(__dirname, "../..");
@@ -26,6 +27,8 @@ const HERO_POSTER_TIMES = {
   "ai-risk-creature-fable": 10.2,
   "dayone-docu-essay": 11.0,
   "infographics-flat-motion": 9.5,
+  "stick-qa-history": 17.6,
+  "teded-editorial-cutout": 11.8,
 };
 
 function copyDirRecursive(src, dest) {
@@ -55,7 +58,7 @@ function patchPathsForDocsDemo(content) {
     .replace(/(["'])\/docs\/vendor\/jsm\//g, "$1../../vendor/jsm/");
 }
 
-export async function syncDocsAssets({ captureCards = true } = {}) {
+export async function syncDocsAssets({ captureCards = true, onlyIds = null } = {}) {
   const styles = loadAllStyles();
   const stations = groupByStation(styles);
 
@@ -106,7 +109,8 @@ export async function syncDocsAssets({ captureCards = true } = {}) {
     fs.mkdirSync(cardsDir, { recursive: true });
     const browser = await launchHeadlessBrowser();
     try {
-      for (const s of styles) {
+      const targetStyles = onlyIds && onlyIds.length ? styles.filter((s) => onlyIds.includes(s.id)) : styles;
+      for (const s of targetStyles) {
         const primaryAspect = (s.supports && s.supports[0]) === "9:16" ? "9:16" : "16:9";
         const isPort = primaryAspect === "9:16";
         const outPoster = path.join(cardsDir, `${s.id}.webp`);
@@ -141,7 +145,11 @@ export async function syncDocsAssets({ captureCards = true } = {}) {
   console.log(JSON.stringify({ ok: true, styleCount: styles.length, cards: cardReport }, null, 2));
 }
 
-syncDocsAssets({ captureCards: !process.argv.includes("--no-cards") }).catch((err) => {
-  console.error("sync-docs-assets failed:", err);
-  process.exit(1);
-});
+if (isDirectCliRun(import.meta.url)) {
+  const onlyIdx = process.argv.indexOf("--only");
+  const onlyIds = onlyIdx >= 0 && process.argv[onlyIdx + 1] ? process.argv[onlyIdx + 1].split(",").map((s) => s.trim()).filter(Boolean) : null;
+  syncDocsAssets({ captureCards: !process.argv.includes("--no-cards"), onlyIds }).catch((err) => {
+    console.error("sync-docs-assets failed:", err);
+    process.exit(1);
+  });
+}

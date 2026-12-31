@@ -2,13 +2,13 @@
 
 Công cụ dựng video kể chuyện, châm biếm, tin tức & tài liệu 2D/3D **1080p MP4 (`16:9` & `9:16`, 30/60 fps)** bằng mã nguồn thuần (`HTML5 Canvas` + `Three.js`) — **0% Python**, không tốn phí API video/TTS, chạy hoàn toàn cục bộ trên máy.
 
-> **Trang tài liệu tương tác (React Docs):** Bản build tĩnh nằm sẵn tại [`docs/index.html`](docs/index.html) (mã nguồn React + Vite tại [`docs-app/`](docs-app/)) — xem live 9 style `9:16 ↔ 16:9`, lọc 33 giọng đọc và copy lệnh nhanh (`npm run serve` rồi mở `http://127.0.0.1:4173/docs/`).
+> **Trang tài liệu tương tác (React Docs):** Bản build tĩnh nằm sẵn tại [`docs/index.html`](docs/index.html) (mã nguồn React + Vite tại [`docs-app/`](docs-app/)) — xem live 11 style `9:16 ↔ 16:9`, lọc 33 giọng đọc và copy lệnh nhanh (`npm run serve` rồi mở `http://127.0.0.1:4173/docs/`).
 
 ---
 
 ## Mục lục
 
-1. [Thư viện 9 Style Demo dựng sẵn](#thư-viện-9-style-demo-dựng-sẵn)
+1. [Thư viện 11 Style Demo dựng sẵn](#thư-viện-11-style-demo-dựng-sẵn)
 2. [Tổng quan kiến trúc](#tổng-quan-kiến-trúc)
 3. [Cài đặt](#cài-đặt)
 4. [Cách sử dụng CLI](#cách-sử-dụng-cli)
@@ -19,9 +19,9 @@ Công cụ dựng video kể chuyện, châm biếm, tin tức & tài liệu 2D/
 
 ---
 
-## Thư viện 9 Style Demo dựng sẵn
+## Thư viện 11 Style Demo dựng sẵn
 
-Toàn bộ 9 style đều hỗ trợ **cả hai tỷ lệ `9:16` và `16:9`**, render xác định theo thời gian và chạy thử trực tiếp bằng `node core/build-film.mjs <style-id> --out out/demo.mp4`.
+Toàn bộ 11 style đều hỗ trợ **cả hai tỷ lệ `9:16` và `16:9`**, render xác định theo thời gian và chạy thử trực tiếp bằng `node core/build-film.mjs <style-id> --out out/demo.mp4`.
 
 ### 1. Bộ 5 Style Tiếng Việt (Kể chuyện, Cà khịa 2D/3D, Châm biếm & Bản tin)
 
@@ -65,7 +65,7 @@ Toàn bộ 9 style đều hỗ trợ **cả hai tỷ lệ `9:16` và `16:9`**, r
   </tr>
 </table>
 
-### 2. Bộ 4 Style 3D, Tài liệu & Infographic quốc tế
+### 2. Bộ 6 Style 3D, Tài liệu, Lịch sử & Nghệ thuật quốc tế
 
 <table>
   <tr>
@@ -94,6 +94,20 @@ Toàn bộ 9 style đều hỗ trợ **cả hai tỷ lệ `9:16` và `16:9`**, r
       <b><code>infographics-flat-motion</code></b><br />
       <sub>Infographic phẳng rực rỡ kiểu The Infographics Show · <code>16:9</code> / <code>9:16</code></sub><br />
       <sub><a href="styles/infographics-flat-motion/STYLE.md">STYLE.md</a> · <a href="styles/infographics-flat-motion/demo/index.html">Demo HTML</a></sub>
+    </td>
+  </tr>
+  <tr>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/stick-qa-history/demo/index.html"><img src="docs/cards/stick-qa-history-anim.webp" alt="stick-qa-history" width="380" /></a><br />
+      <b><code>stick-qa-history</code></b><br />
+      <sub>Lịch sử hỏi–đáp người que kiểu History Matters · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/stick-qa-history/STYLE.md">STYLE.md</a> · <a href="styles/stick-qa-history/demo/index.html">Demo HTML</a></sub>
+    </td>
+    <td align="center" width="50%" valign="top">
+      <a href="styles/teded-editorial-cutout/demo/index.html"><img src="docs/cards/teded-editorial-cutout-anim.webp" alt="teded-editorial-cutout" width="380" /></a><br />
+      <b><code>teded-editorial-cutout</code></b><br />
+      <sub>Hoạt hình cắt giấy sách tranh kiểu TED-Ed · <code>16:9</code> / <code>9:16</code></sub><br />
+      <sub><a href="styles/teded-editorial-cutout/STYLE.md">STYLE.md</a> · <a href="styles/teded-editorial-cutout/demo/index.html">Demo HTML</a></sub>
     </td>
   </tr>
 </table>

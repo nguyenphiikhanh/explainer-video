@@ -11,3 +11,5 @@
 | `ai-risk-creature-fable` | [Illustrated Thought-Experiment Fable](ai-risk-creature-fable/STYLE.md) | `16:9` | `cyber_grid` | A one-eyed guard earns a medal for locking up the rabbits it was meant to protect. |
 | `fern-3d-crime-room` | [3D Isometric Crime Scene](fern-3d-crime-room/STYLE.md) | `16:9` | `docu_drone` | A steel door swings open. Follow a seven-second walk through the vault, then read the route on the floor plan. |
 | `dayone-docu-essay` | [Monochrome Ink & Crimson Essay](dayone-docu-essay/STYLE.md) | `16:9` | `docu_drone` | A shadow offers one more minute. A bedside clock keeps the receipt. |
+| `stick-qa-history` | [Stick-Figure History Q&A](stick-qa-history/STYLE.md) | `16:9` | `editorial_pulse` | The Americans came for a port. France offered an entire territory. |
+| `teded-editorial-cutout` | [Storybook Paper-Cut Animation](teded-editorial-cutout/STYLE.md) | `16:9` | `minimal_pad` | A breeze turns a dandelion's white filaments into a tiny traveler's parachute. |

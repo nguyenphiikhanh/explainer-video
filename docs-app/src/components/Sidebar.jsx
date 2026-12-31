@@ -1,5 +1,5 @@
 import React from "react";
-import { NAV_SECTIONS } from "../data/docsData.js";
+import { NAV_SECTIONS, STYLES_CATALOG } from "../data/docsData.js";
 
 export default function Sidebar({ activeId, theme, onToggleTheme, open, onClose }) {
   return (
@@ -34,7 +34,7 @@ export default function Sidebar({ activeId, theme, onToggleTheme, open, onClose 
             {theme === "dark" ? "☀ Chế độ Sáng" : "☾ Chế độ Tối"}
           </button>
           <div className="sidebar-meta">
-            <span>9 Style 2D/3D</span>
+            <span>{STYLES_CATALOG.length} Style 2D/3D</span>
             <span>·</span>
             <span>33 Giọng VieNeu</span>
           </div>
